@@ -15,16 +15,32 @@ session:
   write in, and is absent while the list is empty;
 - the Client half renders the control and the panel.
 
+## Install
+
+From GitHub — JavaScript only, no build step and no build scripts:
+
+```sh
+dsh plugin --profile <profile> add github:Paroca72/dsh-maestro
+```
+
+The package name is `dsh-maestro`: that is what a profile lists under
+`dsh.profile.bundles`, and what a market index that reads the
+[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
+catalog installs. After installing, reload the page; a bundle the profile has just
+added may need the app restarted once.
+
+The plugin declares `engines.dsh` (`>=0.2.2-rc.1 <0.3.0-0`), which the market reads
+to tell you whether it fits the host you are running.
+
 ## Use
 
 1. Open a session whose permission mode is **Workspace write**.
 2. Press the **Directories** control in the composer tool row.
-3. Choose **Add directory…**: the panel browses from the session's own directory
-   (`ctx.workingDirectory.get`, falling back to `Session.header.cwd`). **Up**
-   climbs one level, a row descends into that directory, and **Use this folder**
-   adds the directory currently shown. **System dialog…** opens the host's OS
-   chooser instead — it takes no start directory, but it reaches every drive —
-   and **Cancel** leaves the browser.
+3. Choose **Add directory…**: the host's **system chooser** opens. It takes no
+   start directory, but it reaches every drive, and the directory you pick is
+   added at once. When the host offers no chooser, or the chooser itself fails,
+   the panel falls back to a field for an absolute path instead of leaving you
+   with nothing to do.
 4. Remove a directory with **Remove**; the model notice disappears with the last
    entry.
 5. **Work here** makes one listed directory the session's working directory, so
@@ -142,7 +158,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 
 ```yaml
 - id: maestro-session-directories
-  name: '@local/maestro'
+  name: 'dsh-maestro'
   config:
     maxDirectories: 8
     relayMaxHops: 2
@@ -155,13 +171,15 @@ server to the authenticated page:
 
 - `GET /maestro/session-directories?sessionId=<id>` → the session's list, its
   current access mode, whether that mode makes the entries effective, and
-  `projectRoot` (the directory the panel's browser starts from).
-- `GET /maestro/session-directories/list?path=<absolute>` → one directory level
-  for that browser: the resolved path, its parent, and up to 200 directory
-  entries (a symlink resolving to a directory counts), with `truncated` when the
-  level holds more. An absent `path` lists the home directory. The plugin owns
-  this listing because the shipped browse capability is composed only where the
-  native chooser is not, and the native chooser takes no start directory.
+  `projectRoot` (the session's working directory, which the panel marks in the
+  list and offers as **Work here**).
+- `GET /maestro/session-directories/list?path=<absolute>` → one directory level:
+  the resolved path, its parent, and up to 200 directory entries (a symlink
+  resolving to a directory counts), with `truncated` when the level holds more. An
+  absent `path` lists the home directory. The panel no longer reads this route —
+  it hands the choice to the system chooser — so it stays as a documented listing
+  primitive for a caller that needs a start directory, which the native chooser
+  cannot take.
 - `PUT /maestro/session-directories` with `{ "sessionId": "...", "dirs": [...] }`
   → the complete new list. Paths must be absolute directories; they are
   canonicalized through `realpath` (symlinks resolved, because the enforcement

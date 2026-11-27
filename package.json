@@ -1,8 +1,26 @@
 {
-  "name": "@local/maestro",
+  "name": "dsh-maestro",
   "version": "0.2.0",
-  "private": true,
   "description": "Per-session working directories and a relay between the sessions of one workspace: the person grants directories and designates the hub, the sandbox honours the grants, and the model can hand work to a sibling session and get its answer back.",
+  "license": "MIT",
+  "author": "Samuele <cto@sensolabs.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Paroca72/dsh-maestro.git"
+  },
+  "homepage": "https://github.com/Paroca72/dsh-maestro#readme",
+  "bugs": {
+    "url": "https://github.com/Paroca72/dsh-maestro/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "relay",
+    "workspace",
+    "sessions",
+    "working-directories"
+  ],
   "type": "module",
   "engines": {
     "node": ">=20",

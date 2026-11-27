@@ -77,7 +77,7 @@ async function ok(label, fn) {
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
 await ok('package.json', () => {
-  if (manifest.name !== '@local/maestro') throw new Error('unexpected package name')
+  if (manifest.name !== 'dsh-maestro') throw new Error('unexpected package name')
   if (manifest.dsh?.bundle?.patch !== './cordis.patch.yml') throw new Error('missing bundle patch')
   if (manifest.dsh?.client?.platform !== 'web') throw new Error('missing client platform')
   if (manifest.icon !== './icon.svg') throw new Error('missing top-level icon')
@@ -116,12 +116,12 @@ await ok('cordis.patch.yml', () => {
   const parsed = parseYaml(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'))
   const row = parsed?.[0]?.insert?.[0]
   if (row?.id !== 'maestro-session-directories') throw new Error('unexpected row id: ' + JSON.stringify(row))
-  if (row?.name !== '@local/maestro') throw new Error('row name must match the package: ' + JSON.stringify(row))
+  if (row?.name !== 'dsh-maestro') throw new Error('row name must match the package: ' + JSON.stringify(row))
 })
 
 await ok('client bundle id matches package', () => {
   const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
-  if (!client.includes("id: '@local/maestro'")) throw new Error('client.js registers another id')
+  if (!client.includes("id: 'dsh-maestro'")) throw new Error('client.js registers another id')
   if (!client.includes("inject: ['slots']")) throw new Error('client plugin does not inject slots')
   for (const slot of ['conversation.input.left', 'shell.overlay']) {
     if (!client.includes(slot)) throw new Error('client.js never uses ' + slot)

@@ -11,7 +11,7 @@
  * React arrives from the browser module table.
  */
 window.__ModuleLoader__.load({
-  id: '@local/maestro',
+  id: 'dsh-maestro',
   factory(require) {
     const React = require('react')
     const h = React.createElement

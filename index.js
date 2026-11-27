@@ -11,7 +11,7 @@
  * sandbox-policy service remains the owner of enforcement, and the session store
  * remains the owner of sessions.
  *
- * @module @local/maestro
+ * @module dsh-maestro
  */
 import { isAbsolute } from 'node:path'
 import { applyDirectories } from './lib/directories.js'

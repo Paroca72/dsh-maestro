@@ -3,5 +3,5 @@
 # ($DSH_HOME/maestro/session-directories.json unless `storePath` overrides it).
 - insert:
     - id: maestro-session-directories
-      name: '@local/maestro'
+      name: 'dsh-maestro'
       config: {}
