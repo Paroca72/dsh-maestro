@@ -42,7 +42,8 @@
     "!docs/aegis",
     "!test",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "node test/check-bundle.mjs && node test/host-test.mjs"

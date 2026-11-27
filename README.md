@@ -226,6 +226,8 @@ boundary.
 | `lib/relay-store.js` | Host half: the durable per-workspace record (hub, limits, ledger). |
 | `client.js` | Client half: composer control plus the `shell.overlay` panel. |
 | `test/` | The bundle harness: structural checks and the isolated Host tests. Not shipped. |
+| `CHANGELOG.md` | Release history. Its newest section matches `package.json`; `npm test` fails when the two drift. |
+| `AGENTS.md` | The working agreement for this repository: versioning policy, release checklist, development loop. Not shipped. |
 | `cordis.patch.yml` | The bundle's one plugin row. |
 | `locale/en.json` | Plugin Manager title and description. |
 | `docs/DETAIL.md`, `docs/preview.svg` | Detail page image. |

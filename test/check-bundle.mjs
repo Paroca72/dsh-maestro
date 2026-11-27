@@ -220,5 +220,41 @@ await ok('index.js loads and validates its Config', async () => {
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
 })
 
+await ok('release metadata', () => {
+  // The version lives in exactly one place, and the changelog records it. A
+  // release that forgets either half fails here instead of shipping.
+  const changelogPath = path.join(root, 'CHANGELOG.md')
+  if (!fs.existsSync(changelogPath)) throw new Error('CHANGELOG.md is missing')
+  const entries = [...fs.readFileSync(changelogPath, 'utf8').matchAll(/^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/gm)]
+  if (entries.length === 0) {
+    throw new Error('CHANGELOG.md has no "## [x.y.z] - YYYY-MM-DD" section')
+  }
+  if (entries[0][1] !== manifest.version) {
+    throw new Error('package.json is ' + manifest.version + ' but the newest changelog entry is ' + entries[0][1])
+  }
+  // Every released number appears once, newest first, so the file reads as the history it is.
+  if (new Set(entries.map((entry) => entry[1])).size !== entries.length) {
+    throw new Error('CHANGELOG.md repeats a version')
+  }
+  const parts = (value) => value.split('.').map(Number)
+  for (let index = 1; index < entries.length; index++) {
+    const [newerMajor, newerMinor, newerPatch] = parts(entries[index - 1][1])
+    const [olderMajor, olderMinor, olderPatch] = parts(entries[index][1])
+    const descending = newerMajor > olderMajor
+      || (newerMajor === olderMajor && newerMinor > olderMinor)
+      || (newerMajor === olderMajor && newerMinor === olderMinor && newerPatch > olderPatch)
+    if (!descending) throw new Error('CHANGELOG.md is not newest-first at ' + entries[index][1])
+  }
+  if (!manifest.files.includes('CHANGELOG.md')) throw new Error('files[] lacks CHANGELOG.md')
+  if (manifest.license !== 'MIT' || !fs.existsSync(path.join(root, 'LICENSE'))) {
+    throw new Error('license metadata and LICENSE file must agree')
+  }
+  // AGENTS.md is this repository's own agreement: it must exist, and it is not package content.
+  if (!fs.existsSync(path.join(root, 'AGENTS.md'))) throw new Error('AGENTS.md is missing')
+  if (manifest.files.includes('AGENTS.md')) {
+    throw new Error('files[] ships AGENTS.md; it is repository guidance, not package content')
+  }
+})
+
 console.log(failed === 0 ? 'ALL CHECKS PASSED' : failed + ' CHECK(S) FAILED')
 process.exitCode = failed === 0 ? 0 : 1
