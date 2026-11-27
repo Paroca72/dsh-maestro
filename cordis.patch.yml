@@ -1,0 +1,7 @@
+# Maestro bundle patch: one Host row, whose Client half renders the control and
+# the panel. The list itself is per session and lives in the plugin's own store
+# ($DSH_HOME/maestro/session-directories.json unless `storePath` overrides it).
+- insert:
+    - id: maestro-session-directories
+      name: '@local/maestro'
+      config: {}

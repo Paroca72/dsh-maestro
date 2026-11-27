@@ -1,0 +1,224 @@
+/**
+ * Structural check of the Maestro bundle.
+ *
+ * Proves what the Loader and the plugin market read before anything runs: the
+ * manifest, the locale resources, the loader patch, the detail document, the
+ * icon, the Client half's declared id and slots, and that every relative import
+ * a Host module declares actually resolves.
+ *
+ * Usage: node test/check-bundle.mjs [bundle-root] [js-yaml-entry]
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = process.argv[2] ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+/**
+ * Locate a YAML parser for the loader patch.
+ *
+ * The bundle has no dependencies of its own, so the parser comes from the DSH
+ * installation this repository is developed against. Either shape is accepted:
+ * the `yaml` package exports `parse`, `js-yaml` exports `load`.
+ *
+ * @returns Absolute path of an importable module with a YAML reader.
+ */
+function findYaml() {
+  const candidates = []
+  if (process.env.MAESTRO_YAML) candidates.push(process.env.MAESTRO_YAML)
+  const home = process.env.DSH_HOME !== undefined && process.env.DSH_HOME !== ''
+    ? process.env.DSH_HOME
+    : path.join(os.homedir(), '.dsh')
+  const shops = []
+  try {
+    for (const entry of fs.readdirSync(path.join(home, 'profiles'), { withFileTypes: true })) {
+      if (entry.isDirectory()) shops.push(path.join(home, 'profiles', entry.name, 'node_modules'))
+    }
+  } catch {
+    // No profiles directory: the explicit candidates below still apply.
+  }
+  shops.push(path.join(root, 'node_modules'))
+  for (const shop of shops) {
+    candidates.push(
+      path.join(shop, 'yaml', 'dist', 'index.js'),
+      path.join(shop, 'yaml', 'index.js'),
+      path.join(shop, 'js-yaml', 'index.js'),
+      path.join(shop, 'js-yaml', 'dist', 'js-yaml.mjs'),
+    )
+  }
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate
+  }
+  throw new Error('no YAML parser found; set MAESTRO_YAML to an importable module')
+}
+
+const yamlPath = process.argv[3] ?? findYaml()
+// A CommonJS module exposes its API on the default export, an ESM build on the
+// namespace itself, so both shapes are accepted here.
+const yamlModule = await import(pathToFileURL(yamlPath).href)
+const YAML = typeof yamlModule.parse === 'function' || typeof yamlModule.load === 'function'
+  ? yamlModule
+  : yamlModule.default
+const parseYaml = typeof YAML?.parse === 'function' ? YAML.parse : YAML?.load
+if (typeof parseYaml !== 'function') throw new Error('YAML parser at ' + yamlPath + ' exposes no parse()/load()')
+
+let failed = 0
+async function ok(label, fn) {
+  try {
+    await fn()
+    console.log('OK   ' + label)
+  } catch (error) {
+    failed += 1
+    console.log('FAIL ' + label + ' :: ' + (error?.message ?? String(error)))
+  }
+}
+
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+await ok('package.json', () => {
+  if (manifest.name !== '@local/maestro') throw new Error('unexpected package name')
+  if (manifest.dsh?.bundle?.patch !== './cordis.patch.yml') throw new Error('missing bundle patch')
+  if (manifest.dsh?.client?.platform !== 'web') throw new Error('missing client platform')
+  if (manifest.icon !== './icon.svg') throw new Error('missing top-level icon')
+  const required = ['index.js', 'client.js', 'cordis.patch.yml']
+  for (const file of required) {
+    if (!manifest.files.includes(file)) throw new Error('files[] lacks ' + file)
+  }
+  if (!manifest.files.includes('docs')) throw new Error('files[] lacks docs')
+  // The host half is split into modules; shipping the manifest without them
+  // would install a package that cannot load.
+  if (!manifest.files.includes('lib')) throw new Error('files[] lacks lib')
+  for (const excluded of ['!docs/aegis', '!test']) {
+    if (!manifest.files.includes(excluded)) throw new Error('files[] lacks ' + excluded)
+  }
+  for (const [key, target] of Object.entries(manifest.exports)) {
+    if (target.includes('*')) {
+      const prefix = path.join(root, target.slice(0, target.indexOf('*')))
+      if (!fs.existsSync(prefix)) throw new Error('wildcard export ' + key + ' -> ' + target + ' has no directory')
+      continue
+    }
+    if (!fs.existsSync(path.join(root, target))) {
+      throw new Error('export ' + key + ' -> ' + target + ' does not resolve')
+    }
+  }
+})
+
+await ok('locale/en.json', () => {
+  const locale = JSON.parse(fs.readFileSync(path.join(root, 'locale', 'en.json'), 'utf8'))
+  if (typeof locale.meta?.title !== 'string' || locale.meta.title === '') throw new Error('meta.title missing')
+  if (typeof locale.meta?.description !== 'string' || locale.meta.description.length < 80) throw new Error('meta.description too thin')
+  if (locale.meta.detail !== 'docs/DETAIL.md') throw new Error('meta.detail mismatch')
+  if (!fs.existsSync(path.join(root, locale.meta.detail))) throw new Error('meta.detail target missing')
+})
+
+await ok('cordis.patch.yml', () => {
+  const parsed = parseYaml(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'))
+  const row = parsed?.[0]?.insert?.[0]
+  if (row?.id !== 'maestro-session-directories') throw new Error('unexpected row id: ' + JSON.stringify(row))
+  if (row?.name !== '@local/maestro') throw new Error('row name must match the package: ' + JSON.stringify(row))
+})
+
+await ok('client bundle id matches package', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  if (!client.includes("id: '@local/maestro'")) throw new Error('client.js registers another id')
+  if (!client.includes("inject: ['slots']")) throw new Error('client plugin does not inject slots')
+  for (const slot of ['conversation.input.left', 'shell.overlay']) {
+    if (!client.includes(slot)) throw new Error('client.js never uses ' + slot)
+  }
+  if (/@deepseek-ai\/dsh-client-ui-/.test(client)) throw new Error('client.js imports a Harness Client package')
+  // The relay panel must reach the workspace context menu, and it must WAIT for
+  // that service: reading it once drops the entry whenever this half applies
+  // first, which is what happened on a cold start.
+  if (!client.includes("ctx.inject(['contextMenus']")) {
+    throw new Error('client.js never waits for the context-menu service')
+  }
+  if (client.includes("ctx.get('contextMenus')")) {
+    throw new Error('client.js still reads the context-menu service once instead of waiting for it')
+  }
+  if (!client.includes("id: 'maestro.relay.open'")) throw new Error('client.js never registers the relay menu entry')
+  if (!client.includes('maestro-relay-panel')) throw new Error('client.js never registers the relay panel')
+  if (!(manifest.dsh?.client?.inject ?? []).includes('@deepseek-ai/dsh-client-ui-context-menu')) {
+    throw new Error('dsh.client.inject lacks the context-menu module')
+  }
+})
+
+await ok('the development probe route is gone', () => {
+  for (const module of ['index.js', 'client.js', 'lib/relay.js']) {
+    const text = fs.readFileSync(path.join(root, module), 'utf8')
+    if (text.includes('/maestro/relay/probe')) throw new Error(module + ' still ships the development probe route')
+  }
+})
+
+await ok('icon.svg', () => {
+  const file = path.join(root, 'icon.svg')
+  const svg = fs.readFileSync(file, 'utf8')
+  if (!svg.includes('viewBox="0 0 36 36"')) throw new Error('unexpected viewBox')
+  for (const bad of ['<script', '<style', '<image', 'foreignObject', '<animate']) {
+    if (svg.includes(bad)) throw new Error('forbidden construct ' + bad)
+  }
+  if (fs.statSync(file).size > 256 * 1024) throw new Error('icon over 256 KiB')
+})
+
+await ok('docs/DETAIL.md and preview.svg', () => {
+  const detailPath = path.join(root, 'docs', 'DETAIL.md')
+  const lines = fs.readFileSync(detailPath, 'utf8').trim().split(/\r?\n/)
+  if (lines.length !== 1) throw new Error('detail document must be exactly one image line')
+  if (!/^!\[.+\]\(preview\.svg\)$/.test(lines[0])) throw new Error('detail line is not the image: ' + lines[0])
+  const previewPath = path.join(root, 'docs', 'preview.svg')
+  const preview = fs.readFileSync(previewPath, 'utf8')
+  if (!preview.includes('viewBox="0 0 640 300"')) throw new Error('unexpected preview viewBox')
+  // The SVG namespace is the only allowed absolute URL; everything else must be self-contained.
+  const withoutNamespace = preview.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '')
+  for (const bad of ['<script', '<style', '<image', 'foreignObject', '<text', '<animate', 'http://', 'https://']) {
+    if (withoutNamespace.includes(bad)) throw new Error('forbidden construct ' + bad)
+  }
+  if (fs.statSync(previewPath).size > 1024 * 1024) throw new Error('preview over 1 MiB')
+  for (const id of ['maestro-folder']) {
+    if (!preview.includes('id="' + id + '"')) throw new Error('preview missing id ' + id)
+  }
+})
+
+await ok('every relative Host import resolves', () => {
+  /** Every Host module the bundle ships, including nested feature modules. */
+  const modules = ['index.js']
+  const lib = path.join(root, 'lib')
+  if (fs.existsSync(lib)) {
+    for (const entry of fs.readdirSync(lib, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.js')) modules.push(path.join('lib', entry.name))
+    }
+  }
+  let seen = 0
+  for (const module of modules) {
+    const text = fs.readFileSync(path.join(root, module), 'utf8')
+    for (const match of text.matchAll(/(?:from|import)\s*\(?\s*'(\.\.?\/[^']+)'/g)) {
+      const target = path.resolve(root, path.dirname(module), match[1])
+      if (!fs.existsSync(target)) throw new Error(module + ' imports missing ' + match[1])
+      seen += 1
+    }
+  }
+  if (seen === 0) throw new Error('no relative import found; the check proved nothing')
+})
+
+await ok('index.js loads and validates its Config', async () => {
+  const module = await import(pathToFileURL(path.join(root, 'index.js')).href)
+  if (typeof module.apply !== 'function') throw new Error('apply export missing')
+  if (module.name !== 'maestro-session-directories') throw new Error('unexpected plugin name')
+  for (const service of ['webServer', 'sandboxPolicy', 'systemPrompt', 'sessions', 'agents']) {
+    if (!module.inject.includes(service)) throw new Error('inject lacks ' + service)
+  }
+  const standard = module.Config?.['~standard']
+  if (standard === undefined) throw new Error('Config is not a Standard Schema')
+  const good = standard.validate({ maxDirectories: 4, announceToModel: false })
+  if (good.value?.maxDirectories !== 4 || good.value?.announceToModel !== false) {
+    throw new Error('valid config rejected: ' + JSON.stringify(good))
+  }
+  if (good.value.storePath !== null) throw new Error('storePath default lost')
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }]) {
+    if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
+  }
+  if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
+})
+
+console.log(failed === 0 ? 'ALL CHECKS PASSED' : failed + ' CHECK(S) FAILED')
+process.exitCode = failed === 0 ? 0 : 1

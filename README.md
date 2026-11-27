@@ -1,0 +1,214 @@
+# Maestro — session working directories and cross-session relay
+
+A DeepSeek Harness bundle with two capabilities: **extra working directories** for
+one session, and a **relay** that lets the sessions of one workspace hand work to
+each other.
+
+A session starts in the directory its workspace gave it: its immutable
+`Session.header.cwd` stays the project root, and this plugin widens only the
+*writable* set around it. It lets the person add further directories to that
+session:
+
+- the Host half registers each one with `ctx.sandboxPolicy.registerWritableRoot`,
+  so under **Workspace write** the Harness file tools may write there;
+- a dynamic prompt context tells the model which directories the session may
+  write in, and is absent while the list is empty;
+- the Client half renders the control and the panel.
+
+## Use
+
+1. Open a session whose permission mode is **Workspace write**.
+2. Press the **Directories** control in the composer tool row.
+3. Choose **Add directory…**: the panel browses from the session's own directory
+   (`ctx.workingDirectory.get`, falling back to `Session.header.cwd`). **Up**
+   climbs one level, a row descends into that directory, and **Use this folder**
+   adds the directory currently shown. **System dialog…** opens the host's OS
+   chooser instead — it takes no start directory, but it reaches every drive —
+   and **Cancel** leaves the browser.
+4. Remove a directory with **Remove**; the model notice disappears with the last
+   entry.
+5. **Work here** makes one listed directory the session's working directory, so
+   relative paths resolve there from then on; that row is then marked *working
+   directory*. Permissions do not change: the write boundary stays the session's
+   original project.
+
+A relative path always resolves against the **working directory**, never against
+an additional directory: to read a file inside one of them, use its absolute path.
+The model is told both facts, and must say which directory it read and ask which
+was meant when one name (for example `docs`) exists in more than one of them.
+
+A session that is not running yet can still be configured: the list is applied
+when the session starts. A **forked** session inherits the list it was forked
+from; a **subagent** does not inherit it, because widening a child's write
+boundary is the host's decision, not a side effect of delegation.
+
+## Relay between sessions
+
+A workspace can hold several sessions that are parts of one project (a bot, its
+API, a web app). This plugin lets the model in one of them hand a task to another
+and get the answer back, without the person leaving the session they are working
+in. The Host half gives every session of a workspace four tools:
+
+| Tool | What it does |
+|---|---|
+| `workspace_peers` | Lists the other sessions of the workspace by title and whether they are open. Reads only. |
+| `tell_session` | Hands a task to a sibling by name, wakes it, and returns at once. Its closing message arrives later as a new message. |
+| `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
+| `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
+
+- A relay is delivered to a session that is **not open** by starting it first: the
+  Harness session controller resolves *or resumes* the target, and the answer reports
+  `woken: true`. A target that the controller refuses is named in the error, and a
+  subagent session is never addressable.
+- `peer_changes` never starts anything: it reads only a session that is already
+  open, and says so instead of loading it.
+- The message carries the Harness's own `agent-message`/`relay` attribution, so the
+  recipient's chat shows which session asked, not the person's own words.
+- The answer is the recipient's closing text of the turn that claimed the request,
+  delivered back as another relay: the recipient needs no extra tool to answer.
+- Every session is also told the catalogue in its prompt context, and told to ask
+  the person when a name is unknown or ambiguous.
+- One session of the workspace acts as the **hub**: it is told to coordinate the
+  others, and they are told to go through it. The person can pin the hub in the
+  panel; with nothing pinned, the hub is the **first session created** in the
+  workspace, so the relay coordinates itself with no configuration.
+- A **forked** session is a sibling like any other; a **subagent** session is never
+  addressable.
+
+### Limits of the relay
+
+- Delivery is text only: no attachments or images travel with a relay.
+- A chain is bounded by hops (default 3) and by relays in flight per workspace
+  (default 4), and it may not revisit a session it already crossed.
+- A relay grants nothing: the recipient keeps its own permissions and sandbox.
+- Starting a target that was not open spends a turn in *that* session: that is the
+  delegation the sender asked for, not a side effect. The read-only tools never do it.
+- Relays never cross workspaces.
+- After a restart, a relay whose turn already closed is answered from the durable
+  log; one whose session is gone is recorded as `expired`.
+
+## Limits
+
+- An extra root only matters under **Workspace write**. Under **Read only** it
+  grants nothing, and under **Full access** everything is already writable, so the
+  panel says so instead of pretending otherwise.
+- On Windows, only the Harness file tools honour an extra directory. Shells and
+  other confined processes keep their own permissions — `registerWritableRoot`
+  does not change process confinement there.
+- The plugin grants **write** access; reads are not confined by the sandbox in the
+  first place.
+- Grants are runtime-only in the Harness, so they are installed again on every
+  `agent/created` (startup, resume, clear, compact). Unloading the plugin removes
+  them and leaves every saved list untouched.
+
+## Data
+
+The durable list is one JSON file, written atomically (temporary file plus
+rename):
+
+- default: `$DSH_HOME/maestro/session-directories.json`
+- shape: `{ "version": 1, "sessions": { "<sessionId>": { "dirs": [...], "updatedAt": "..." } } }`
+
+The relay keeps a **second, separate** file, because a broken ledger must not make
+the directory list unreadable:
+
+- default: `$DSH_HOME/maestro/workspace-relay.json`
+- shape: `{ "version": 1, "workspaces": { "<workspaceId>": { "hub": null, "settings": {}, "relays": [] } } }`
+- a workspace's session names are its own session titles, so the file stores no name
+  layer; a `labels` map left by an older version is ignored on read and dropped on
+  the next write. `"hub": null` means no choice is pinned, and the workspace's first
+  session acts as hub.
+- at most 200 relays per workspace are retained; older ones are dropped on write.
+
+A file that is not valid JSON, carries another version, or has a structurally
+wrong `sessions` value makes the list **read-only** and reports the reason in the
+panel, rather than being overwritten. A single malformed session record is
+dropped and logged.
+
+## Configuration
+
+Row config, overridable in the profile's `cordis.patch.yml`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `maxDirectories` | `16` | Upper bound of extra directories per session (1–64). |
+| `announceToModel` | `true` | Whether the model is told about the session's directories. |
+| `storePath` | `null` | Absolute path of the JSON store. |
+| `relayMaxHops` | `3` | Relay chains may take at most this many hops (1–8). |
+| `relayMaxInFlight` | `4` | Most relays in flight per workspace (1–16). |
+| `relayAskTimeoutMs` | `120000` | Default wait of `ask_session`, in milliseconds (5000–600000). |
+| `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
+| `relayStorePath` | `null` | Absolute path of the relay ledger. |
+
+```yaml
+- id: maestro-session-directories
+  name: '@local/maestro'
+  config:
+    maxDirectories: 8
+    relayMaxHops: 2
+```
+
+## HTTP surface
+
+The Client half talks to the Host half over one route, served by the Harness web
+server to the authenticated page:
+
+- `GET /maestro/session-directories?sessionId=<id>` → the session's list, its
+  current access mode, whether that mode makes the entries effective, and
+  `projectRoot` (the directory the panel's browser starts from).
+- `GET /maestro/session-directories/list?path=<absolute>` → one directory level
+  for that browser: the resolved path, its parent, and up to 200 directory
+  entries (a symlink resolving to a directory counts), with `truncated` when the
+  level holds more. An absent `path` lists the home directory. The plugin owns
+  this listing because the shipped browse capability is composed only where the
+  native chooser is not, and the native chooser takes no start directory.
+- `PUT /maestro/session-directories` with `{ "sessionId": "...", "dirs": [...] }`
+  → the complete new list. Paths must be absolute directories; they are
+  canonicalized through `realpath` (symlinks resolved, because the enforcement
+  layer rejects symlinked roots), de-duplicated, and bounded by
+  `maxDirectories`.
+- `POST /maestro/session-directories/working-directory` with
+  `{ "sessionId": "...", "path": "<absolute>" }` → makes that directory the
+  session's working directory through `ctx.workingDirectory.set`; the session must
+  be running. It changes no permission: the sandbox's write boundary stays the
+  session's immutable `Session.header.cwd`.
+
+- `GET /maestro/relay/peers?sessionId=<id>` → the session's workspace, its
+  siblings with their titles and liveness, the designated hub, the effective
+  limits, and `storeProblem` when the ledger is unusable.
+- `GET /maestro/relay/config?sessionId=<id>` → the hub that applies (the pinned
+  one, otherwise the workspace's first session) and the limits, next to the
+  deployment defaults.
+- `PUT /maestro/relay/config` with `{ "sessionId": "...", "hub": "<id>|null",
+  "settings": { ... } }`
+  → the new configuration. An unknown key, an out-of-range limit and a hub that is
+  not a session id are refused with `400`; a retired key such as `labels` is
+  refused too. This route is the only writer of the person's
+  configuration, and no relay can reach it.
+- `GET /maestro/relay/ledger?sessionId=<id>&limit=<n>` → the workspace's recorded
+  relays, oldest first (at most 200, default 50), each with its state, the sessions
+  involved, the turn and the answer text.
+
+These routes add no authentication of their own: the Harness listener binds a local
+interface only, so any local process can read or replace a session's list or a
+workspace's relay configuration. They grant nothing by themselves — a list matters
+only for a session running under **Workspace write**, and a relay configuration
+only decides the designated hub and the limits — but treat them as a local trust
+boundary.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `index.js` | Host half entry: the bundle's exports, the shared row config, and the composition of both features. |
+| `lib/shared.js` | Host helpers both features use: request errors, logging, the bounded JSON body, the durable JSON file. |
+| `lib/directories.js` | Host half: the working-directory store, its three routes, the per-agent grants and the model notice. |
+| `lib/peers.js` | Host half: workspace membership, session titles, the peer catalogue and name resolution. |
+| `lib/relay.js` | Host half: the four relay tools, chain guards, the return leg, the peer notice and the panel routes. |
+| `lib/relay-store.js` | Host half: the durable per-workspace record (hub, limits, ledger). |
+| `client.js` | Client half: composer control plus the `shell.overlay` panel. |
+| `test/` | The bundle harness: structural checks and the isolated Host tests. Not shipped. |
+| `cordis.patch.yml` | The bundle's one plugin row. |
+| `locale/en.json` | Plugin Manager title and description. |
+| `docs/DETAIL.md`, `docs/preview.svg` | Detail page image. |
+| `icon.svg` | Bundle icon. |

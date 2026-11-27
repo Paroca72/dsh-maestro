@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="A session grants two extra working directories from the composer panel">
+  <defs>
+    <path id="maestro-folder" d="M1 4.2a1.8 1.8 0 0 1 1.8-1.8h4.9l2.1 2.4h8.4a1.8 1.8 0 0 1 1.8 1.8v8.4a1.8 1.8 0 0 1-1.8 1.8H2.8A1.8 1.8 0 0 1 1 15z"/>
+  </defs>
+
+  <rect width="640" height="300" rx="20" fill="#f3f5f9"/>
+
+  <rect x="40" y="36" width="360" height="176" rx="14" fill="#ffffff" stroke="#b7c3d2" stroke-width="2"/>
+  <rect x="60" y="54" width="128" height="11" rx="5.5" fill="#d6dde7"/>
+  <rect x="60" y="71" width="196" height="7" rx="3.5" fill="#e4e9f0"/>
+
+  <rect x="56" y="88" width="328" height="40" rx="10" fill="#eef2f7"/>
+  <use href="#maestro-folder" x="70" y="99" fill="#247bbf"/>
+  <rect x="100" y="102" width="168" height="8" rx="4" fill="#c8d3e0"/>
+  <rect x="330" y="98" width="42" height="20" rx="7" fill="#ffffff" stroke="#cfd8e3" stroke-width="1.5"/>
+  <circle cx="378" cy="108" r="9" fill="#e4f2ea"/>
+  <path d="M374 108l3 3 5-6" fill="none" stroke="#3f9c6b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="56" y="136" width="328" height="40" rx="10" fill="#eef2f7"/>
+  <use href="#maestro-folder" x="70" y="147" fill="#247bbf"/>
+  <rect x="100" y="150" width="120" height="8" rx="4" fill="#c8d3e0"/>
+  <rect x="330" y="146" width="42" height="20" rx="7" fill="#ffffff" stroke="#cfd8e3" stroke-width="1.5"/>
+  <circle cx="378" cy="156" r="9" fill="#f7edd8"/>
+  <path d="M378 151v6" fill="none" stroke="#c98a1f" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="378" cy="160.5" r="1.2" fill="#c98a1f"/>
+
+  <rect x="56" y="186" width="112" height="24" rx="8" fill="#e7edf5" stroke="#b7c3d2" stroke-width="1.5"/>
+  <path d="M70 198h10M75 193v10" fill="none" stroke="#247bbf" stroke-width="2" stroke-linecap="round"/>
+
+  <path d="M102 236V214" fill="none" stroke="#7b8b9f" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>
+
+  <rect x="40" y="228" width="560" height="40" rx="12" fill="#ffffff" stroke="#b7c3d2" stroke-width="2"/>
+  <rect x="56" y="236" width="96" height="24" rx="8" fill="#e7edf5"/>
+  <use href="#maestro-folder" fill="#247bbf" transform="translate(64 240) scale(0.9)"/>
+  <rect x="90" y="244" width="46" height="8" rx="4" fill="#c8d3e0"/>
+  <rect x="176" y="244" width="188" height="8" rx="4" fill="#dfe5ee"/>
+  <circle cx="564" cy="248" r="10" fill="#247bbf"/>
+  <path d="M564 243v10M559 248h10" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session working directories and cross-session relay",
+    "description": "Two capabilities for the sessions of a workspace. Working directories: open the Directories control in the composer tool row and choose Add directory — the system dialog reaches every drive. The chosen directory becomes writable for that session while it runs under Workspace write, the model is told which directories are writable, and Work here makes one of them the session's working directory so relative paths resolve there (permissions do not change); the list is stored per session, installed again on resume, inherited by a user fork and never by a subagent. Relay: the sessions of one workspace can hand work to each other — the model asks a sibling by name with tell_session (the answer arrives later) or ask_session, reads what another session changed with peer_changes, and the person designates a hub and sets the limits from the workspace panel. A relay is delivered only to an open session, carries the asking session as its source instead of the person's words, never grants permissions, and is bounded by hops and by relays in flight. Limits: on Windows only the Harness file tools honour an extra directory, while shells and other processes keep their own permissions; under Read only the entries grant nothing, and under Full access they are unnecessary.",
+    "detail": "docs/DETAIL.md"
+  }
+}
