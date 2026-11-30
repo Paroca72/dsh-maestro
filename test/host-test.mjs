@@ -870,6 +870,55 @@ check('two deliveries in one step cannot both take the last in-flight slot',
   && guarded.filter((outcome) => outcome.error === 'relay-limit').length === 1,
   guarded.map((outcome) => outcome.error ?? outcome.status))
 
+// A session that is already working keeps producing events while the plugin arms the
+// return leg. Until the plugin has recorded WHERE in the log its own request landed,
+// no event may settle that relay: an unknown position once meant "the whole log", so
+// the session's first turn answered a request it had never seen.
+const raceIds = [0, 1].map((n) => `session-7ace000${n}-0000-0000-0000-000000000000`)
+const raceWorkspace = { id: 'workspace-race', title: 'Race', path: root, sessionIds: raceIds }
+const raceStore = path.join(root, 'race-store')
+const raceHost = makeHost(raceStore, 'workspace-write', { workspaces: [raceWorkspace] })
+plugin.apply(raceHost.ctx, configFor('race', raceStore))
+for (const id of raceIds) {
+  raceHost.sessions.set(id, sessionOf(id))
+  raceHost.addAgent(id)
+  await raceHost.emit('agent/created', { agent: raceHost.agents.get(id), source: 'startup' })
+}
+// The target has already lived: its first turn is closed, with a text that has nothing
+// to do with anything the hub will ask.
+await raceHost.advance(raceIds[1], 'turn/start', { turn: 1 })
+await raceHost.advance(raceIds[1], 'assistant/message', {
+  turn: 1,
+  step: 1,
+  message: { role: 'assistant', content: [{ type: 'text', text: 'primo turno: nessun mandato dichiarato' }] },
+})
+await raceHost.advance(raceIds[1], 'turn/end', { turn: 1, reason: { kind: 'completed' } })
+const plainFollowup = raceHost.agents.get(raceIds[1]).followup
+raceHost.agents.get(raceIds[1]).followup = (message) => {
+  plainFollowup(message)
+  // The turn that is still running reports a step, exactly while the request lands.
+  void raceHost.emit('session/event', raceHost.sessions.get(raceIds[1]), {
+    type: 'assistant/message',
+    seq: raceHost.sessions.get(raceIds[1]).seq,
+    time: Date.now(),
+    data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'primo turno: nessun mandato dichiarato' }] } },
+  })
+}
+const raceAsk = raceHost.toolsOf(raceIds[0]).find((tool) => tool.name === 'ask_session')
+const raceFlight = raceAsk.execute({ peer: raceIds[1], task: 'qual e il tuo mandato?', timeout_seconds: 20 }, { agent: { id: raceIds[0] } })
+await waitFor(() => raceHost.inboxOf(raceIds[1]).length === 1)
+await raceHost.advance(raceIds[1], 'turn/start', { turn: 2 })
+await raceHost.advance(raceIds[1], 'assistant/message', {
+  turn: 2,
+  step: 1,
+  message: { role: 'assistant', content: [{ type: 'text', text: 'il mandato vero: costruire il client Windows' }] },
+})
+await raceHost.advance(raceIds[1], 'turn/end', { turn: 2, reason: { kind: 'completed' } })
+const raceAnswer = await raceFlight
+check('a relay is answered by the turn that claimed it, not by the session first turn',
+  String(raceAnswer.answer).includes('il mandato vero') && !String(raceAnswer.answer).includes('nessun mandato dichiarato'),
+  raceAnswer)
+
 const changeEvent = await peerHost.advance(peerIds[1], 'workspace/changes', {})
 await peerHost.advance(peerIds[1], 'turn/end', { turn: 12, reason: { kind: 'completed' } })
 peerHost.changes.set(peerIds[1] + ':' + changeEvent.seq, {
@@ -1151,6 +1200,48 @@ await waitFor(() => recoveryRecord()?.relays?.[0]?.state === 'answered')
 check('the recovered relay is closed in the ledger', recoveryRecord()?.relays?.[0]?.state === 'answered')
 check('a file carrying the retired label map loads, and the next write drops it',
   recoveryRecord()?.labels === undefined)
+
+// A record that cannot say where its request landed cannot be matched with a turn.
+// It must be closed, not adopted into a slot that is never released.
+const orphanFile = path.join(root, 'orphan-relay.json')
+fs.writeFileSync(orphanFile, JSON.stringify({
+  version: 1,
+  workspaces: {
+    'workspace:workspace-recovery': {
+      hub: null,
+      settings: {},
+      relays: [{
+        relayId: 8,
+        from: recoveryFrom,
+        to: recoveryTo,
+        state: 'waiting',
+        at: Date.now(),
+        task: 'richiesta senza posizione',
+        messageId: 'message-orphan',
+        chain: ['c3d4e5f6-0000'],
+        hops: 1,
+      }],
+    },
+  },
+}))
+const orphanHost = makeHost(path.join(root, 'orphan-store.json'), 'workspace-write', { workspaces: [recoveryWorkspace] })
+orphanHost.sessions.set(recoveryFrom, sessionOf(recoveryFrom))
+orphanHost.sessions.set(recoveryTo, sessionOf(recoveryTo))
+orphanHost.addAgent(recoveryFrom)
+plugin.apply(orphanHost.ctx, { storePath: path.join(root, 'orphan-store.json'), relayStorePath: orphanFile })
+const orphanRecord = () => {
+  try {
+    return JSON.parse(fs.readFileSync(orphanFile, 'utf8')).workspaces['workspace:workspace-recovery']
+  } catch {
+    return null
+  }
+}
+await waitFor(() => orphanRecord()?.relays?.[0]?.state === 'expired')
+check('a waiting relay whose request position is unknown is closed, not left in flight',
+  orphanRecord()?.relays?.[0]?.state === 'expired'
+  && orphanRecord()?.relays?.[0]?.reason === 'request-position-unknown'
+  && orphanHost.inboxOf(recoveryFrom).length === 0,
+  { entry: orphanRecord()?.relays?.[0], answers: orphanHost.inboxOf(recoveryFrom).length })
 
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [

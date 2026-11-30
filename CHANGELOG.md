@@ -6,6 +6,21 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.3.2] - 2026-11-30
+
+### Fixed
+
+- A relay could be answered by the **first turn of the target session** instead of the
+  turn that claimed the request. The pending relay is registered before its request is
+  in the log — that registration is what takes the in-flight slot — and it carried
+  position `0`, which the tracker read as "the whole log": any event of that session
+  arriving in that window settled the relay with the text of its very first turn. On a
+  session that is already working, every request came back with the same stale answer
+  (`turn 1`), which is how a hub came to report "NESSUN MANDATO" for sessions that had
+  answered in full. A relay is now `arming` until its position is known, an unknown
+  position no longer means the start of the log, and a waiting relay recovered from the
+  ledger without a position is closed as `expired` instead of holding its slot.
+
 ## [0.3.1] - 2026-11-30
 
 ### Fixed

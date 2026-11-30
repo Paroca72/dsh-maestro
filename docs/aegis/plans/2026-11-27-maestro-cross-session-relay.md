@@ -739,3 +739,48 @@ solo verificata nei test isolati.
 un fan-out piu' largo di `relayMaxInFlight` (default 4) viene rifiutato con
 l'indicazione di alzare il limite dal pannello. Nessun fan-out reale e' stato
 lanciato sulle sessioni dell'utente: la prima esecuzione end-to-end e' sua.
+
+---
+
+## Emendamento 5 — la risposta di un relay (2026-11-30, versione 0.3.2)
+
+**Difetto.** Nel workspace "Souffleur" l'hub ("Team leader") ha chiesto alle sessioni
+"Windows" e "Web" quale fosse il loro mandato. Le sessioni hanno risposto davvero, in
+turni propri (Windows: turni 40, 41, 42), ma l'hub ha ricevuto **per tutte e tre le
+richieste il testo del turno 1** della sessione ("Letto `AGENTS.md` (185 righe)…") e ha
+concluso "NESSUN MANDATO".
+
+**Causa.** La ledger registrava `insertedSeq` corretti (3576, 3584, 3592 = le splice
+reali), e rigiocando `answerFrom` su quei valori il turno esce giusto (40, 41, 42). Ma
+il pending viene iscritto in `deps.pending` **prima** di conoscere la posizione, perche'
+quell'iscrizione e' la prenotazione del posto in volo introdotta nella 0.3.0: il
+segnaposto era `insertedSeq: 0`, e `0` per `snapshotEvents` significa "dall'inizio del
+log". Bastava quindi un evento tracciato della sessione (un `assistant/message` o uno
+`step/end` del turno gia' in corso) nella finestra fra l'iscrizione e l'assegnazione
+della posizione: `progressFrom(session, 0)` trovava il turno 1, lo vedeva concluso e
+`settleRelay` chiudeva il relay con il testo di quel turno. La sessione era occupata,
+quindi la finestra si presentava a ogni richiesta; su una sessione ferma non si
+presentava, ed e' il motivo per cui nel workspace "SC AI AutoTrader" la correlazione
+era corretta (#20 turno 3, #21 turno 6, #22 turno 33). Regressione introdotta dalla
+0.3.0, non un difetto preesistente.
+
+**Riparazione (proprietario: la correlazione del relay).**
+1. Il pending nasce in stato `arming`, che il tracciatore ignora (`state !== 'waiting'`),
+   e passa a `waiting` solo quando la posizione e' nota. La prenotazione del posto in
+   volo resta atomica: `countInFlight` conta `waiting` e `arming`.
+2. Il segnaposto e' `null`, e `answerFrom`/`progressFrom` rifiutano una posizione che
+   non sia un intero: una posizione ignota non e' piu' "l'inizio del log".
+3. Un relay ripreso dalla ledger a un riavvio senza posizione viene chiuso `expired`
+   con motivo `request-position-unknown`, invece di restare in volo per sempre.
+
+**Verifica.** Host **153/153** (erano 152). La riproduzione e' un controllo nuovo: una
+sessione con un turno 1 gia' chiuso, un evento tracciato emesso *dentro* la consegna
+(come fa una sessione che sta lavorando) e poi il turno 2 con la risposta vera. Prima
+della riparazione il controllo falliva con `answer: "primo turno: nessun mandato
+dichiarato"`; ora restituisce "il mandato vero". Il controllo della ripresa della
+ledger e' stato provato al negativo su una copia del repo: senza la guardia la voce
+resta `waiting`. Bundle 12/12.
+
+**Limite dichiarato.** Le risposte sbagliate gia' registrate restano nella ledger e nei
+chat: la riparazione vale dalle richieste successive, nessuna risposta passata viene
+riscritta.
