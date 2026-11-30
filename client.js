@@ -410,7 +410,6 @@ window.__ModuleLoader__.load({
         'relay.open': 'open',
         'relay.closed': 'not open',
         'relay.save': 'Save',
-        'relay.saved': 'Saved. Every session of this workspace coordinates through the same hub.',
         'relay.ledger': 'Recent relays',
         'relay.ledgerEmpty': 'No relay has been recorded in this workspace.',
         'relay.waiting': 'waiting',
@@ -427,7 +426,6 @@ window.__ModuleLoader__.load({
         'relay.open': 'aperta',
         'relay.closed': 'non aperta',
         'relay.save': 'Salva',
-        'relay.saved': 'Salvato. Tutte le sessioni del workspace si coordinano attraverso lo stesso hub.',
         'relay.ledger': 'Relay recenti',
         'relay.ledgerEmpty': 'Nessun relay registrato in questo workspace.',
         'relay.waiting': 'in attesa',
@@ -899,7 +897,6 @@ window.__ModuleLoader__.load({
         /** The panel: choose the hub of one workspace and read its ledger. */
         function RelayPanel() {
           const [open, setOpen] = React.useState(relayView.current)
-          const [reload, setReload] = React.useState(0)
           const [view, setView] = React.useState({
             status: 'idle',
             peers: [],
@@ -908,7 +905,6 @@ window.__ModuleLoader__.load({
             relays: [],
             busy: false,
             error: null,
-            notice: null,
           })
 
           const dialog = React.useRef(null)
@@ -962,7 +958,7 @@ window.__ModuleLoader__.load({
           React.useEffect(() => {
             if (workspaceId === null) return undefined
             let cancelled = false
-            setView((current) => ({ ...current, status: 'loading', error: null, notice: null }))
+            setView((current) => ({ ...current, status: 'loading', error: null }))
             void (async () => {
               try {
                 const query = '?workspaceId=' + encodeURIComponent(workspaceId)
@@ -980,7 +976,6 @@ window.__ModuleLoader__.load({
                   relays: ledger.relays ?? [],
                   busy: false,
                   error: null,
-                  notice: null,
                 })
               } catch (error) {
                 if (!cancelled) {
@@ -989,15 +984,16 @@ window.__ModuleLoader__.load({
               }
             })()
             return () => { cancelled = true }
-          }, [workspaceId, nonce, reload])
+          }, [workspaceId, nonce])
 
-          /** Send the designated hub of this workspace. */
+          /** Send the designated hub of this workspace, then close the window. */
           async function save() {
-            setView((current) => ({ ...current, busy: true, error: null, notice: null }))
+            setView((current) => ({ ...current, busy: true, error: null }))
             try {
               await relayPut({ workspaceId, hub: view.hub ?? null })
-              setView((current) => ({ ...current, busy: false, notice: translate('relay.saved') }))
-              setReload((count) => count + 1)
+              // The write is the whole point of the window, so there is nothing left
+              // to do in it: it closes, and reopening reads what was stored.
+              relayOpen(null)
             } catch (error) {
               setView((current) => ({ ...current, busy: false, error: String(error?.message ?? error) }))
             }
@@ -1089,7 +1085,6 @@ window.__ModuleLoader__.load({
                 view.problem === null || view.problem === undefined
                   ? null
                   : h('div', { key: 'store', className: 'maestro-error' }, `${translate('state.storeProblem')} ${view.problem}`),
-                view.notice === null ? null : h('div', { key: 'notice', className: 'maestro-note ok' }, view.notice),
               ]),
               h('div', { key: 'body', className: 'maestro-dialog-body' }, [
                 peers.length === 0

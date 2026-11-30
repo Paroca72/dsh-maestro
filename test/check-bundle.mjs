@@ -168,6 +168,17 @@ await ok('the relay fan-out is declared concurrency-safe', () => {
   }
 })
 
+await ok('a successful save closes the relay window', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  const at = client.indexOf('async function save()')
+  if (at < 0) throw new Error('client.js has no save action for the relay configuration')
+  // The window is a dialog with one job, so the write must also dismiss it: it used
+  // to stay open on a confirmation line the person had to close by hand.
+  const end = client.indexOf('\n          }\n', at)
+  const body = client.slice(at, end < 0 ? client.length : end)
+  if (!body.includes('relayOpen(null)')) throw new Error('a successful save leaves the window open')
+})
+
 await ok('icon.svg', () => {
   const file = path.join(root, 'icon.svg')
   const svg = fs.readFileSync(file, 'utf8')

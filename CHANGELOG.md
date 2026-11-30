@@ -6,6 +6,16 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.3.1] - 2026-11-30
+
+### Fixed
+
+- The workspace relay window closes itself after **Save**. It used to stay open with a
+  confirmation line, while the configuration had already been written: writing it is
+  the window's only purpose, and reopening the window reads what was stored. A refused
+  write still keeps it open with the error, and the confirmation string it can no
+  longer show is gone from both locales.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
