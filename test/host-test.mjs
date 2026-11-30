@@ -613,9 +613,14 @@ for (const id of peerIds) {
 }
 
 const tools = peerHost.toolsOf(peerIds[0])
-check('the four relay tools are registered in the agent scope',
-  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,peer_changes,tell_session,workspace_peers',
+check('the five relay tools are registered in the agent scope',
+  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,ask_sessions,peer_changes,tell_session,workspace_peers',
   tools.map((tool) => tool.name))
+// The driver of the Harness overlaps sibling calls only when the definition says
+// so; a tool that omits this is dispatched exclusively, one relay per step.
+check('every relay tool declares itself safe to run beside a sibling call',
+  tools.every((tool) => typeof tool.isConcurrencySafe === 'function' && tool.isConcurrencySafe({ peer: 'cTrader' }) === true),
+  tools.map((tool) => [tool.name, typeof tool.isConcurrencySafe]))
 const peersTool = tools.find((tool) => tool.name === 'workspace_peers')
 const tellTool = tools.find((tool) => tool.name === 'tell_session')
 const askTool = tools.find((tool) => tool.name === 'ask_session')
@@ -740,6 +745,131 @@ check('ask_session degrades to pending when the timeout expires',
   timedOut.ok === true && timedOut.status === 'pending' && Date.now() - timeoutStart >= 4_500,
   { ...timedOut, elapsed: Date.now() - timeoutStart })
 
+// ---------------------------------------------------------------- fan-out
+// A workspace of its own keeps the in-flight counters of the checks above intact.
+const fanIds = [0, 1, 2, 3].map((n) => `session-fa000000${n}-0000-0000-0000-000000000000`)
+const fanWorkspace = { id: 'workspace-fan', title: 'Fan-out', path: root, sessionIds: fanIds }
+const fanStore = path.join(root, 'fan-store')
+const fanHost = makeHost(fanStore, 'workspace-write', { workspaces: [fanWorkspace] })
+plugin.apply(fanHost.ctx, configFor('fan', fanStore))
+for (const id of fanIds) {
+  fanHost.sessions.set(id, sessionOf(id))
+  fanHost.addAgent(id)
+  await fanHost.emit('agent/created', { agent: fanHost.agents.get(id), source: 'startup' })
+}
+const fanTools = fanHost.toolsOf(fanIds[0])
+const askManyTool = fanTools.find((tool) => tool.name === 'ask_sessions')
+const asFan = { agent: { id: fanIds[0] } }
+const targets = fanIds.slice(1)
+const batch = askManyTool.execute({
+  requests: targets.map((id, index) => ({ peer: id, task: `controlla la app ${index}` })),
+  timeout_seconds: 20,
+}, asFan)
+// Nothing has answered, and no turn has been driven: every target must already
+// hold its request. A batch that waited for the first answer before delivering the
+// second would leave the other inboxes empty here, and this wait would time out.
+await waitFor(() => targets.every((id) => fanHost.inboxOf(id).length === 1))
+check('ask_sessions delivers to every session before it waits for any answer',
+  targets.every((id) => fanHost.inboxOf(id).length === 1),
+  targets.map((id) => fanHost.inboxOf(id).length))
+check('each request carries its own task',
+  targets.every((id, index) => String(fanHost.inboxOf(id)[0]?.content?.[0]?.text).includes(`controlla la app ${index}`)),
+  targets.map((id) => String(fanHost.inboxOf(id)[0]?.content?.[0]?.text).slice(0, 120)))
+for (const [index, id] of targets.entries()) {
+  const turn = 40 + index
+  await fanHost.advance(id, 'turn/start', { turn })
+  await fanHost.advance(id, 'assistant/message', {
+    turn,
+    step: 1,
+    message: { role: 'assistant', content: [{ type: 'text', text: `esito ${index}` }] },
+  })
+  await fanHost.advance(id, 'turn/end', { turn, reason: { kind: 'completed' } })
+}
+const fanResult = await batch
+check('ask_sessions returns one answered entry per session, in the order it asked',
+  fanResult.ok === true && fanResult.answered === 3 && fanResult.pending === 0 && fanResult.refused === 0
+  && fanResult.results.every((entry, index) => entry.status === 'answered'
+    && String(entry.answer).includes(`esito ${index}`)
+    && entry.peer === targets[index] && entry.relayId > 0),
+  fanResult.results)
+let fanLedger = await fanHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + fanIds[0])
+if ((fanLedger.body?.value?.relays?.length ?? 0) !== 3) {
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  fanLedger = await fanHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + fanIds[0])
+}
+check('a fan-out is recorded once per target',
+  fanLedger.body?.value?.relays?.length === 3
+  && new Set(fanLedger.body.value.relays.map((entry) => entry.to)).size === 3
+  && fanLedger.body.value.relays.every((entry) => entry.state === 'answered'),
+  fanLedger.body?.value?.relays?.map((entry) => [entry.to, entry.state]))
+
+// A name the hub got wrong must not take the rest of the fan-out down with it.
+const mixed = askManyTool.execute({
+  requests: [{ peer: 'nessuna-sessione', task: 'x' }, { peer: targets[0], task: 'secondo giro' }],
+  timeout_seconds: 20,
+}, asFan)
+await waitFor(() => fanHost.inboxOf(targets[0]).length === 2)
+await fanHost.advance(targets[0], 'turn/start', { turn: 50 })
+await fanHost.advance(targets[0], 'assistant/message', {
+  turn: 50,
+  step: 1,
+  message: { role: 'assistant', content: [{ type: 'text', text: 'secondo esito' }] },
+})
+await fanHost.advance(targets[0], 'turn/end', { turn: 50, reason: { kind: 'completed' } })
+const mixedResult = await mixed
+check('a refused target is reported on its own entry, and the rest of the batch still runs',
+  mixedResult.ok === true && mixedResult.refused === 1 && mixedResult.answered === 1
+  && mixedResult.results[0]?.status === 'refused' && mixedResult.results[0]?.error === 'peer-unknown'
+  && mixedResult.results[0]?.hint !== undefined && mixedResult.results[0]?.available?.length === 3
+  && String(mixedResult.results[1]?.answer).includes('secondo esito'),
+  mixedResult.results)
+
+const fanTooWide = await askManyTool.execute({
+  requests: Array.from({ length: 9 }, () => ({ peer: targets[0], task: 'x' })),
+}, asFan)
+check('a fan-out wider than the batch bound is refused before anything is delivered',
+  fanTooWide.ok === false && fanTooWide.error === 'too-many-requests' && fanHost.inboxOf(targets[0]).length === 2, fanTooWide)
+const emptyBatch = await askManyTool.execute({ requests: [] }, asFan)
+check('an empty fan-out is refused instead of reporting nothing',
+  emptyBatch.ok === false && emptyBatch.error === 'no-requests', emptyBatch)
+const badEntry = await askManyTool.execute({ requests: [{ peer: targets[0] }] }, asFan)
+check('a fan-out entry with no task is named by its index',
+  badEntry.ok === false && badEntry.error === 'bad-request' && String(badEntry.hint).includes('requests[0]'), badEntry)
+
+// The in-flight guard is a reservation, not a check-then-act: two deliveries
+// dispatched in the same step cannot both take the one slot this workspace has.
+const guardIds = [0, 1, 2].map((n) => `session-9a8d000${n}-0000-0000-0000-000000000000`)
+const guardWorkspace = { id: 'workspace-guard', title: 'Guard', path: root, sessionIds: guardIds }
+const guardStore = path.join(root, 'guard-store')
+const guardHost = makeHost(guardStore, 'workspace-write', { workspaces: [guardWorkspace] })
+plugin.apply(guardHost.ctx, { ...configFor('guard', guardStore), relayMaxInFlight: 1 })
+for (const id of guardIds) {
+  guardHost.sessions.set(id, sessionOf(id))
+  guardHost.addAgent(id)
+  await guardHost.emit('agent/created', { agent: guardHost.agents.get(id), source: 'startup' })
+}
+const guardAsk = guardHost.toolsOf(guardIds[0]).find((tool) => tool.name === 'ask_session')
+const guardSender = { agent: { id: guardIds[0] } }
+const firstDelivery = guardAsk.execute({ peer: guardIds[1], task: 'primo', timeout_seconds: 5 }, guardSender)
+const secondDelivery = guardAsk.execute({ peer: guardIds[2], task: 'secondo', timeout_seconds: 5 }, guardSender)
+await waitFor(() => guardIds.slice(1).some((id) => guardHost.inboxOf(id).length === 1))
+// Answer whichever delivery took the slot, so the guard is not paid as a timeout.
+for (const id of guardIds.slice(1)) {
+  if (guardHost.inboxOf(id).length !== 1) continue
+  await guardHost.advance(id, 'turn/start', { turn: 1 })
+  await guardHost.advance(id, 'assistant/message', {
+    turn: 1,
+    step: 1,
+    message: { role: 'assistant', content: [{ type: 'text', text: 'fatto' }] },
+  })
+  await guardHost.advance(id, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
+}
+const guarded = await Promise.all([firstDelivery, secondDelivery])
+check('two deliveries in one step cannot both take the last in-flight slot',
+  guarded.filter((outcome) => outcome.ok === true).length === 1
+  && guarded.filter((outcome) => outcome.error === 'relay-limit').length === 1,
+  guarded.map((outcome) => outcome.error ?? outcome.status))
+
 const changeEvent = await peerHost.advance(peerIds[1], 'workspace/changes', {})
 await peerHost.advance(peerIds[1], 'turn/end', { turn: 12, reason: { kind: 'completed' } })
 peerHost.changes.set(peerIds[1] + ':' + changeEvent.seq, {
@@ -853,9 +983,12 @@ check('the notice names the workspace and its siblings',
   noticeForA.slice(0, 200))
 check('the notice lists a peer by title alone, with no retired role',
   noticeForA.includes('- cTrader') && !noticeForA.includes('- cTrader ('), noticeForA.slice(0, 200))
-check('the notice names all four relay tools',
-  ['workspace_peers', 'tell_session', 'ask_session', 'peer_changes'].every((name) => noticeForA.includes(name)),
+check('the notice names all five relay tools',
+  ['workspace_peers', 'tell_session', 'ask_session', 'ask_sessions', 'peer_changes'].every((name) => noticeForA.includes(name)),
   noticeForA.slice(0, 240))
+check('the notice states the two ways to fan out',
+  noticeForA.includes('delivered in parallel') && noticeForA.includes('ask_sessions to collect every answer')
+  && noticeForA.includes('one call per sibling'), noticeForA.slice(0, 420))
 check('the notice sends the model back to workspace_peers for the live list',
   noticeForA.includes('live list'), noticeForA.slice(0, 240))
 check('the notice requires asking about an unknown or ambiguous name',

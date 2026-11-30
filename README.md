@@ -63,13 +63,14 @@ boundary is the host's decision, not a side effect of delegation.
 A workspace can hold several sessions that are parts of one project (a bot, its
 API, a web app). This plugin lets the model in one of them hand a task to another
 and get the answer back, without the person leaving the session they are working
-in. The Host half gives every session of a workspace four tools:
+in. The Host half gives every session of a workspace five tools:
 
 | Tool | What it does |
 |---|---|
 | `workspace_peers` | Lists the other sessions of the workspace by title and whether they are open. Reads only. |
-| `tell_session` | Hands a task to a sibling by name, wakes it, and returns at once. Its closing message arrives later as a new message. |
+| `tell_session` | Hands a task to a sibling by name, wakes it, and returns at once. Its closing message arrives later as a new message. One call per sibling in the same step delivers them in parallel. |
 | `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
+| `ask_sessions` | Fans out in one call: several siblings, each with its own task, delivered in parallel, and one result carrying every answer. A session still working when the timeout expires is reported as pending and answers later as a message. |
 | `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
 
 - A relay is delivered to a session that is **not open** by starting it first: the
@@ -90,6 +91,13 @@ in. The Host half gives every session of a workspace four tools:
   workspace, so the relay coordinates itself with no configuration.
 - A **forked** session is a sibling like any other; a **subagent** session is never
   addressable.
+- **Independent work runs in parallel.** Every relay tool is declared safe to run
+  beside a sibling call, so when one session addresses several siblings in the same
+  step the driver dispatches those calls together instead of one relay per step.
+  `ask_sessions` is the one-call form of the same fan-out. Which shape to use is the
+  caller's choice: gather every answer before writing one report (`ask_sessions`, or
+  `ask_session` once per sibling), or report each answer as it arrives
+  (`tell_session`, once per sibling).
 
 ### Limits of the relay
 
@@ -100,6 +108,11 @@ in. The Host half gives every session of a workspace four tools:
 - Starting a target that was not open spends a turn in *that* session: that is the
   delegation the sender asked for, not a side effect. The read-only tools never do it.
 - Relays never cross workspaces.
+- A fan-out is bounded: one `ask_sessions` call addresses at most 8 sessions, and
+  every request in it takes its own in-flight slot, so a fan-out wider than
+  `relayMaxInFlight` (default 4) needs that limit raised from the panel first. The
+  slot is taken when the relay is recorded, before the target is handed the message,
+  so two deliveries dispatched in the same step cannot overrun the limit.
 - After a restart, a relay whose turn already closed is answered from the durable
   log; one whose session is gone is recorded as `expired`.
 
@@ -222,7 +235,7 @@ boundary.
 | `lib/shared.js` | Host helpers both features use: request errors, logging, the bounded JSON body, the durable JSON file. |
 | `lib/directories.js` | Host half: the working-directory store, its three routes, the per-agent grants and the model notice. |
 | `lib/peers.js` | Host half: workspace membership, session titles, the peer catalogue and name resolution. |
-| `lib/relay.js` | Host half: the four relay tools, chain guards, the return leg, the peer notice and the panel routes. |
+| `lib/relay.js` | Host half: the five relay tools and the batch fan-out, chain guards, the return leg, the peer notice and the panel routes. |
 | `lib/relay-store.js` | Host half: the durable per-workspace record (hub, limits, ledger). |
 | `client.js` | Client half: composer control plus the `shell.overlay` panel. |
 | `test/` | The bundle harness: structural checks and the isolated Host tests. Not shipped. |

@@ -150,6 +150,24 @@ await ok('the development probe route is gone', () => {
   }
 })
 
+await ok('the relay fan-out is declared concurrency-safe', () => {
+  // The Harness dispatches sibling tool calls together only when the definition
+  // opts in; without this the relay is serialized one call per step, whatever the
+  // model sends. The declaration covers every definition by construction.
+  const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
+  if (!relay.includes('isConcurrencySafe: () => true')) {
+    throw new Error('lib/relay.js never declares its tools safe to run beside a sibling call')
+  }
+  const names = [...relay.matchAll(/^  (peers|tell|ask|askMany|changes): '/gm)].map((match) => match[1])
+  if (names.join(',') !== 'peers,tell,ask,askMany,changes') {
+    throw new Error('TOOLS no longer declares the five relay tools in order: ' + names.join(','))
+  }
+  const definitions = (relay.match(/^      name: TOOLS\./gm) ?? []).length
+  if (definitions !== names.length) {
+    throw new Error('a relay tool definition is not covered by a TOOLS name: ' + definitions + ' definitions')
+  }
+})
+
 await ok('icon.svg', () => {
   const file = path.join(root, 'icon.svg')
   const svg = fs.readFileSync(file, 'utf8')

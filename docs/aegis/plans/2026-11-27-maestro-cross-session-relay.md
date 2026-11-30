@@ -683,3 +683,59 @@ prima della correzione la voce spariva in quel caso. Sonda rimossa, con un grep
 che non lascia residui; il controllo del bundle ora pretende la forma che attende
 (`ctx.inject(['contextMenus'])`) e **rifiuta** la lettura singola che causava il
 difetto, cosi' la regressione non puo' rientrare in silenzio.
+
+---
+
+## Emendamento 4 — fan-out parallelo (2026-11-30, versione 0.3.0)
+
+**Difetto osservato.** L'hub di un workspace con tre sessioni ha chiesto un check a
+ciascuna, ma le richieste sono partite **in serie**: una, la risposta, poi la
+successiva.
+
+**Causa, in due strati.** (1) Il modello usava `ask_session`, che attende, una volta
+per sessione. (2) Anche raggruppando le chiamate in un unico step, il driver del
+Harness le avrebbe comunque serializzate: `@deepseek-ai/dsh-tools/lib/pipeline.js`
+tratta una chiamata come `parallel` **solo** se la definizione dichiara
+`isConcurrencySafe` (ometterla, eccezione o valore diverso da `true` significa
+`exclusive`), e il tetto per step e' `maxParallelToolCalls` di
+`@deepseek-ai/dsh-agent-loop` (default **10**). I quattro strumenti del relay non
+dichiaravano nulla.
+
+**Decisione.** Tre parti, tutte nel relay.
+1. Ogni definizione e' restituita da `toolDefinitions` con
+   `isConcurrencySafe: () => true` (una sola mappa, cosi' uno strumento aggiunto in
+   seguito non puo' dimenticarla). Le due letture non toccano stato; una consegna
+   prende il proprio posto in volo **in modo sincrono**.
+2. La guardia in volo e' diventata una prenotazione: prima si controllava il numero
+   di relay in attesa e si registrava il nuovo `pending` solo **dopo** la consegna,
+   con `await` in mezzo, quindi due consegne partite nello stesso step potevano
+   sfondare `relayMaxInFlight`. Ora `countInFlight` e `deps.pending.set` sono
+   adiacenti e sincroni, e la voce viene rimossa se la costruzione del messaggio o
+   il `followup` falliscono.
+3. Strumento nuovo **`ask_sessions`**: una chiamata, fino a 8 destinatari con il
+   proprio task, consegna in parallelo (`Promise.all` prima di ogni attesa), un solo
+   timeout per l'insieme e un risultato per sessione (`answered` | `pending` |
+   `refused`). Un nome sbagliato e' riportato sulla propria voce e non fa cadere il
+   resto del gruppo.
+
+La notice dice le due forme: `ask_sessions` per raccogliere tutto e scrivere un
+report unico, `tell_session` (una chiamata per sessione, nello stesso step) per
+riportare le risposte man mano. Il caso streaming non ha richiesto strumenti nuovi,
+perche' `tell_session` non attende.
+
+**Verifica.** Host **151/151** (erano 140): fra i nuovi controlli, "ogni strumento si
+dichiara sicuro accanto a una chiamata sorella", "la consegna raggiunge tutte le
+sessioni prima di attendere qualunque risposta", "un bersaglio rifiutato non ferma
+il gruppo", "due consegne in uno step non possono prendere entrambe l'ultimo posto
+in volo". I due controlli chiave sono stati provati **al negativo** su una copia del
+repo: senza la dichiarazione tutti e cinque gli strumenti risultano `undefined`, e
+con un `await` fra controllo e registrazione entrambe le consegne riescono
+(`["answered","answered"]`) invece di una sola. Bundle **11/11**. Sul processo in
+esecuzione `cordis_inspect_query` (provider `Tool`) elenca ora `ask_sessions` con lo
+schema completo e le descrizioni aggiornate: la ricarica del lato Host e' reale, non
+solo verificata nei test isolati.
+
+**Limite dichiarato.** Ogni richiesta del gruppo occupa un proprio posto in volo:
+un fan-out piu' largo di `relayMaxInFlight` (default 4) viene rifiutato con
+l'indicazione di alzare il limite dal pannello. Nessun fan-out reale e' stato
+lanciato sulle sessioni dell'utente: la prima esecuzione end-to-end e' sua.

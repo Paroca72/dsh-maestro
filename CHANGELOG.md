@@ -6,6 +6,33 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- `ask_sessions`: one call fans out to several siblings, each with its own task,
+  delivers them in parallel and returns one entry per session — answered, pending or
+  refused — so a single report can be written from the whole set. A name the caller
+  got wrong is reported on its own entry and no longer costs the rest of the batch.
+
+### Changed
+
+- Every relay tool now declares itself safe to run beside a sibling call, which is
+  what makes the Harness dispatch calls issued in the same step together. Until now
+  the driver treated them as exclusive, so several siblings were asked one after
+  another however the model sent them.
+- The in-flight guard is taken when the relay is recorded, before the target is
+  handed the message, instead of after it: two deliveries dispatched in the same step
+  can no longer both take the last slot.
+- The peer notice states the two shapes of a fan-out: `ask_sessions` to collect every
+  answer before writing one report, `tell_session` once per sibling to report each
+  answer as it arrives.
+
+### Fixed
+
+- The Plugin Manager description no longer claims a relay reaches only an open
+  session, and it names the fan-out tool.
+
 ## [0.2.0] - 2026-11-27
 
 First public version: renamed from the internal `@local/maestro` to
