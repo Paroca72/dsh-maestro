@@ -243,10 +243,16 @@ await ok('index.js loads and validates its Config', async () => {
     throw new Error('valid config rejected: ' + JSON.stringify(good))
   }
   if (good.value.storePath !== null) throw new Error('storePath default lost')
-  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }]) {
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }]) {
     if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
   }
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
+  // The relay routing is closed unless the deployment opens it: the safe default is
+  // the one nobody had to configure.
+  if (standard.validate(undefined).value?.relayHubOnly !== true) throw new Error('the routing default is not closed')
+  if (standard.validate({ relayHubOnly: false }).value?.relayHubOnly !== false) {
+    throw new Error('an opened routing was rejected: ' + JSON.stringify(standard.validate({ relayHubOnly: false })))
+  }
 })
 
 await ok('release metadata', () => {

@@ -415,6 +415,8 @@ window.__ModuleLoader__.load({
         'relay.waiting': 'waiting',
         'relay.answered': 'answered',
         'relay.expired': 'expired',
+        'relay.refused': 'refused',
+        'relay.refusedWhy': 'Refused: the request did not go through the hub.',
       },
       it: {
         'relay.menu': 'Maestro: relay tra sessioni…',
@@ -431,6 +433,8 @@ window.__ModuleLoader__.load({
         'relay.waiting': 'in attesa',
         'relay.answered': 'risposto',
         'relay.expired': 'scaduto',
+        'relay.refused': 'rifiutato',
+        'relay.refusedWhy': 'Rifiutato: la richiesta non passava dall\'hub.',
       },
     }
 
@@ -1029,7 +1033,9 @@ window.__ModuleLoader__.load({
           const ledger = (view.relays ?? []).slice().reverse().map((entry) => {
             const state = entry.state === 'waiting'
               ? translate('relay.waiting')
-              : entry.state === 'expired' ? translate('relay.expired') : translate('relay.answered')
+              : entry.state === 'expired'
+                ? translate('relay.expired')
+                : entry.state === 'refused' ? translate('relay.refused') : translate('relay.answered')
             return h('li', { key: String(entry.relayId), className: 'maestro-ledger-item' }, [
               h('div', { key: 'head', className: 'maestro-ledger-head' }, [
                 h('span', {
@@ -1039,9 +1045,11 @@ window.__ModuleLoader__.load({
                 }, `#${entry.relayId} · ${entry.fromName ?? entry.from} → ${entry.toName ?? entry.to}`),
                 h('span', { key: 'state', className: 'maestro-chip' }, state),
               ]),
-              typeof entry.text === 'string' && entry.text !== ''
-                ? h('div', { key: 'text', className: 'maestro-ledger-text' }, entry.text.slice(0, 240))
-                : null,
+              entry.state === 'refused'
+                ? h('div', { key: 'text', className: 'maestro-ledger-text' }, translate('relay.refusedWhy'))
+                : typeof entry.text === 'string' && entry.text !== ''
+                  ? h('div', { key: 'text', className: 'maestro-ledger-text' }, entry.text.slice(0, 240))
+                  : null,
             ])
           })
 

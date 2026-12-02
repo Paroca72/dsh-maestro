@@ -6,6 +6,28 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- **`relayHubOnly`**, closed by default: the relay is routed through the
+  workspace's hub. The hub addresses any session, a session addresses the hub, and a
+  relay between two sessions that are neither is refused with a hint to ask the hub to
+  pass the request on. `relayHubOnly: false` in the row config reopens the peer-to-peer
+  mesh.
+- A refused relay is recorded in the ledger with state `refused` and the reason
+  `not-through-hub`, so a bypass attempt is visible in the panel. It delivers nothing
+  and answers nothing, and no chat is interrupted by a message about itself.
+
+### Changed
+
+- The peer notice follows the rule instead of only advising it: a session that is not
+  the hub is told that it may address only the hub, and the hub is told that the other
+  sessions come through it. The old text told everyone to "ask one of them", which the
+  delivery now refuses.
+- The answer leg is untouched: a reply to the hub is not a delivery, so answers keep
+  flowing in both directions with the routing closed.
+
 ## [0.3.2] - 2026-11-30
 
 ### Fixed

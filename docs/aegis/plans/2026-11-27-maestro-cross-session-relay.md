@@ -784,3 +784,45 @@ resta `waiting`. Bundle 12/12.
 **Limite dichiarato.** Le risposte sbagliate gia' registrate restano nella ledger e nei
 chat: la riparazione vale dalle richieste successive, nessuna risposta passata viene
 riscritta.
+
+---
+
+## Emendamento 6 — la rotta passa dall'hub (2026-12-02, versione 0.4.0)
+
+**Difetto osservato.** Le sessioni si parlano fra loro scavalcando il team leader, e
+queste conversazioni non richieste interrompono il flusso di sviluppo.
+
+**Evidenza (ledger reale).** 15 richieste `Windows -> Web` nel workspace "Souffleur" e 7
+`cTrader -> MT5` / `cTrader -> Web server` in "SC AI AutoTrader": in tutte e 22 l'hub non
+e' nessuno dei due capi. In un caso il mittente si presenta perfino come "l'hub" nel
+testo del messaggio. Le coppie che si cercano sono quelle che condividono
+un'interfaccia, quindi la conversazione nasce da un bisogno reale ma passa fuori dal
+coordinatore scelto dalla persona.
+
+**Causa.** La regola esisteva solo come testo della notice ("coordinate through the
+designated hub"): nessun cancello nella consegna. Un modello che decide di chiedere al
+collega non trovava ostacoli — e `composeNotice` lo invitava anzi a "chiedere a uno di
+loro". Non era un errore di codice ma un divario fra la promessa e l'implementazione.
+
+**Decisione (dell'utente).** Default chiuso: la rotta passa dall'hub.
+
+**Riparazione (proprietario: la consegna).** Chiave di riga `relayHubOnly` (default
+`true`); in `deliverRelay`, accanto alle guardie di catena e di posto in volo, un relay
+passa solo se l'hub e' a uno dei due capi. La gamba di ritorno non e' una consegna e
+resta intatta. La notice segue la regola invece di contraddirla (a un membro: "puoi
+rivolgerti solo all'hub"; all'hub: "le altre passano da te"). Un rifiuto viene registrato
+nella ledger con stato `refused` e motivo `not-through-hub`, cosi' il tentativo si vede
+nel pannello e non interrompe nessuna chat; il pannello mostra l'etichetta e la
+spiegazione. Il vocabolario degli stati del registro passa da tre a quattro valori.
+
+**Verifica.** Host **159/159** (erano 153). I fixture che provano la mesh dichiarano ora
+`relayHubOnly: false`, che documenta il modo aperto; i nuovi controlli provano il rifiuto
+fra membri, il membro che puo' scrivere all'hub, l'hub che puo' scrivere a chiunque, la
+voce `refused` nella ledger e le due varianti della notice. Il controllo chiave e' stato
+provato al negativo su una copia del repo: disattivando il cancello la richiesta fra due
+membri viene consegnata e tre controlli falliscono. Bundle 12/12 (la validazione della
+Config accetta `relayHubOnly` booleano, rifiuta il resto e ha il default chiuso).
+
+**Limite dichiarato.** Il plugin governa il relay: due sessioni dello stesso progetto
+possono ancora scambiarsi informazioni con un file condiviso o una shell, e li' non c'e'
+cancello. La chiusura vale dalle richieste successive alla ricarica del plugin.

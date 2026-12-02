@@ -91,6 +91,14 @@ in. The Host half gives every session of a workspace five tools:
   workspace, so the relay coordinates itself with no configuration.
 - A **forked** session is a sibling like any other; a **subagent** session is never
   addressable.
+- **Work is routed through the hub.** A relay must touch the hub at one end: the hub
+  addresses any session, a session addresses the hub, and a relay between two sessions
+  that are neither is **refused**, with a hint telling the model to ask the hub to pass
+  the request on. This is the default (`relayHubOnly: true`) because a model left to
+  itself creates peer-to-peer traffic the person never asked for; `relayHubOnly: false`
+  in the row config reopens the free mesh. The answer leg is not a delivery, so replies
+  keep flowing both ways, and a refusal is recorded in the ledger as `refused`: a bypass
+  attempt shows up in the panel and interrupts nobody's chat.
 - **Independent work runs in parallel.** Every relay tool is declared safe to run
   beside a sibling call, so when one session addresses several siblings in the same
   step the driver dispatches those calls together instead of one relay per step.
@@ -108,6 +116,8 @@ in. The Host half gives every session of a workspace five tools:
 - Starting a target that was not open spends a turn in *that* session: that is the
   delegation the sender asked for, not a side effect. The read-only tools never do it.
 - Relays never cross workspaces.
+- The routing rule governs the relay only. Two sessions of one project can still
+  exchange information through a shared file or a shell, and no plugin sits on that path.
 - A fan-out is bounded: one `ask_sessions` call addresses at most 8 sessions, and
   every request in it takes its own in-flight slot, so a fan-out wider than
   `relayMaxInFlight` (default 4) needs that limit raised from the panel first. The
@@ -148,6 +158,8 @@ the directory list unreadable:
   the next write. `"hub": null` means no choice is pinned, and the workspace's first
   session acts as hub.
 - at most 200 relays per workspace are retained; older ones are dropped on write.
+- a relay the routing rule refused is recorded with state `refused` and the reason
+  `not-through-hub`: it delivered nothing and has no answer, it is there for the panel.
 
 A file that is not valid JSON, carries another version, or has a structurally
 wrong `sessions` value makes the list **read-only** and reports the reason in the
@@ -167,6 +179,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `relayMaxInFlight` | `4` | Most relays in flight per workspace (1–16). |
 | `relayAskTimeoutMs` | `120000` | Default wait of `ask_session`, in milliseconds (5000–600000). |
 | `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
+| `relayHubOnly` | `true` | Whether the relay is routed through the workspace's hub: a relay between two sessions that are neither is refused. `false` reopens the peer-to-peer mesh. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -218,7 +231,7 @@ server to the authenticated page:
   configuration, and no relay can reach it.
 - `GET /maestro/relay/ledger?sessionId=<id>&limit=<n>` → the workspace's recorded
   relays, oldest first (at most 200, default 50), each with its state, the sessions
-  involved, the turn and the answer text.
+  involved, the turn and the answer text — or, for a refused one, its reason.
 
 These routes add no authentication of their own: the Harness listener binds a local
 interface only, so any local process can read or replace a session's list or a
@@ -235,7 +248,7 @@ boundary.
 | `lib/shared.js` | Host helpers both features use: request errors, logging, the bounded JSON body, the durable JSON file. |
 | `lib/directories.js` | Host half: the working-directory store, its three routes, the per-agent grants and the model notice. |
 | `lib/peers.js` | Host half: workspace membership, session titles, the peer catalogue and name resolution. |
-| `lib/relay.js` | Host half: the five relay tools and the batch fan-out, chain guards, the return leg, the peer notice and the panel routes. |
+| `lib/relay.js` | Host half: the five relay tools and the batch fan-out, the routing gate, chain guards, the return leg, the peer notice and the panel routes. |
 | `lib/relay-store.js` | Host half: the durable per-workspace record (hub, limits, ledger). |
 | `client.js` | Client half: composer control plus the `shell.overlay` panel. |
 | `test/` | The bundle harness: structural checks and the isolated Host tests. Not shipped. |

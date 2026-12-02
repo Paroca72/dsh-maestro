@@ -26,10 +26,12 @@ const brokenStore = path.join(root, 'broken.json')
  *
  * @param name - Short host name used to name its ledger file.
  * @param storePath - The host's working-directory store.
+ * @param extra - Row config this fixture needs on top, such as `relayHubOnly: false`
+ *   for the fixtures that exercise the peer-to-peer mesh.
  * @returns The row config.
  */
-function configFor(name, storePath) {
-  return { storePath, relayStorePath: path.join(root, name + '-relay.json') }
+function configFor(name, storePath, extra = {}) {
+  return { storePath, relayStorePath: path.join(root, name + '-relay.json'), ...extra }
 }
 
 /** The installation's own ledger, which no test host may ever write. */
@@ -605,7 +607,7 @@ const peerTitles = new Map([
 ])
 const peerStore = path.join(root, 'relay-peers.json')
 const peerHost = makeHost(peerStore, 'workspace-write', { workspaces: [peerWorkspace], titles: peerTitles })
-plugin.apply(peerHost.ctx, configFor('peer', peerStore))
+plugin.apply(peerHost.ctx, configFor('peer', peerStore, { relayHubOnly: false }))
 for (const id of peerIds) {
   peerHost.sessions.set(id, sessionOf(id))
   peerHost.addAgent(id)
@@ -751,7 +753,7 @@ const fanIds = [0, 1, 2, 3].map((n) => `session-fa000000${n}-0000-0000-0000-0000
 const fanWorkspace = { id: 'workspace-fan', title: 'Fan-out', path: root, sessionIds: fanIds }
 const fanStore = path.join(root, 'fan-store')
 const fanHost = makeHost(fanStore, 'workspace-write', { workspaces: [fanWorkspace] })
-plugin.apply(fanHost.ctx, configFor('fan', fanStore))
+plugin.apply(fanHost.ctx, configFor('fan', fanStore, { relayHubOnly: false }))
 for (const id of fanIds) {
   fanHost.sessions.set(id, sessionOf(id))
   fanHost.addAgent(id)
@@ -842,7 +844,7 @@ const guardIds = [0, 1, 2].map((n) => `session-9a8d000${n}-0000-0000-0000-000000
 const guardWorkspace = { id: 'workspace-guard', title: 'Guard', path: root, sessionIds: guardIds }
 const guardStore = path.join(root, 'guard-store')
 const guardHost = makeHost(guardStore, 'workspace-write', { workspaces: [guardWorkspace] })
-plugin.apply(guardHost.ctx, { ...configFor('guard', guardStore), relayMaxInFlight: 1 })
+plugin.apply(guardHost.ctx, { ...configFor('guard', guardStore), relayMaxInFlight: 1, relayHubOnly: false })
 for (const id of guardIds) {
   guardHost.sessions.set(id, sessionOf(id))
   guardHost.addAgent(id)
@@ -919,6 +921,55 @@ check('a relay is answered by the turn that claimed it, not by the session first
   String(raceAnswer.answer).includes('il mandato vero') && !String(raceAnswer.answer).includes('nessun mandato dichiarato'),
   raceAnswer)
 
+// ----------------------------------------------- routing closed through the hub
+// The default: work goes through the hub. A relay between two members is refused and
+// recorded where the person reads it — the panel — instead of interrupting a chat.
+const closedIds = [0, 1, 2].map((n) => `session-c105ed0${n}-0000-0000-0000-000000000000`)
+const closedWorkspace = { id: 'workspace-closed', title: 'Closed', path: root, sessionIds: closedIds }
+const closedStore = path.join(root, 'closed-store')
+const closedHost = makeHost(closedStore, 'workspace-write', { workspaces: [closedWorkspace] })
+plugin.apply(closedHost.ctx, configFor('closed', closedStore))
+for (const id of closedIds) {
+  closedHost.sessions.set(id, sessionOf(id))
+  closedHost.addAgent(id)
+  await closedHost.emit('agent/created', { agent: closedHost.agents.get(id), source: 'startup' })
+}
+// `sessionIds` is display order, so the first session created is the last entry.
+const closedHub = closedIds[closedIds.length - 1]
+const closedTellTool = closedHost.toolsOf(closedIds[0]).find((tool) => tool.name === 'tell_session')
+const asMember = { agent: { id: closedIds[0] } }
+const bypass = await closedTellTool.execute({ peer: closedIds[1], task: 'parlami senza passare dall hub' }, asMember)
+check('with the routing closed, a relay between two members is refused',
+  bypass.ok === false && bypass.error === 'not-through-hub'
+  && String(bypass.hint).includes('hub') && closedHost.inboxOf(closedIds[1]).length === 0, bypass)
+let closedLedger = await closedHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + closedIds[0])
+if ((closedLedger.body?.value?.relays?.length ?? 0) === 0) {
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  closedLedger = await closedHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + closedIds[0])
+}
+const refusedEntry = closedLedger.body?.value?.relays?.[0]
+check('the refused attempt is recorded for the panel, and nobody was interrupted',
+  refusedEntry?.state === 'refused' && refusedEntry?.reason === 'not-through-hub'
+  && refusedEntry?.from === closedIds[0] && refusedEntry?.to === closedIds[1]
+  && String(refusedEntry?.task).includes('senza passare dall hub'), refusedEntry)
+const memberToHub = await closedTellTool.execute({ peer: closedIds[2], task: 'riferisci all hub' }, asMember)
+check('a member may address the hub',
+  memberToHub.ok === true && closedHost.inboxOf(closedIds[2]).length === 1, memberToHub)
+const hubToMember = await closedHost.toolsOf(closedHub).find((tool) => tool.name === 'tell_session')
+  .execute({ peer: closedIds[1], task: 'istruzione del hub' }, { agent: { id: closedHub } })
+check('the hub may address any session',
+  hubToMember.ok === true && closedHost.inboxOf(closedIds[1]).length === 1, hubToMember)
+const closedNotices = peerNotices(closedHost)
+await waitFor(() => (closedNotices.filter((entry) => entry.id === closedIds[0]).pop()?.contribution?.text() ?? '').includes('may address only the hub'))
+const memberNotice = closedNotices.filter((entry) => entry.id === closedIds[0]).pop()?.contribution?.text() ?? ''
+const closedHubNotice = closedNotices.filter((entry) => entry.id === closedHub).pop()?.contribution?.text() ?? ''
+check('a member is told that only the hub is addressable, and how a sibling is reached',
+  memberNotice.includes('may address only the hub') && memberNotice.includes('ask the hub to pass the request on')
+  && memberNotice.includes('Ask the hub with tell_session'), memberNotice.slice(0, 340))
+check('the hub is told that the routing comes through it',
+  closedHubNotice.includes('routed through this session') && closedHubNotice.includes('designated this session as the hub')
+  && closedHubNotice.includes('Ask one of them with tell_session'), closedHubNotice.slice(0, 360))
+
 const changeEvent = await peerHost.advance(peerIds[1], 'workspace/changes', {})
 await peerHost.advance(peerIds[1], 'turn/end', { turn: 12, reason: { kind: 'completed' } })
 peerHost.changes.set(peerIds[1] + ':' + changeEvent.seq, {
@@ -943,7 +994,7 @@ const hopIds = [0, 1, 2, 3, 4].map((n) => `session-b2c3d4e${n}-0000-0000-0000-00
 const hopWorkspace = { id: 'workspace-hop', title: 'Hops', path: root, sessionIds: hopIds }
 const hopStore = path.join(root, 'relay-hops.json')
 const hopHost = makeHost(hopStore, 'workspace-write', { workspaces: [hopWorkspace] })
-plugin.apply(hopHost.ctx, configFor('hop', hopStore))
+plugin.apply(hopHost.ctx, configFor('hop', hopStore, { relayHubOnly: false }))
 for (const id of hopIds) {
   hopHost.sessions.set(id, sessionOf(id))
   hopHost.addAgent(id)
@@ -1108,7 +1159,7 @@ const noControllerHost = makeHost(noControllerStore, 'workspace-write', {
   titles: peerTitles,
   sessionController: false,
 })
-plugin.apply(noControllerHost.ctx, configFor('no-controller', noControllerStore))
+plugin.apply(noControllerHost.ctx, configFor('no-controller', noControllerStore, { relayHubOnly: false }))
 for (const id of [peerIds[0], peerIds[1]]) {
   noControllerHost.sessions.set(id, sessionOf(id))
   noControllerHost.addAgent(id)

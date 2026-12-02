@@ -40,6 +40,12 @@ const DEFAULT_CONFIG = {
   announcePeersToModel: true,
   /** Absolute path of the relay ledger; omitted uses `$DSH_HOME/maestro/workspace-relay.json`. */
   relayStorePath: null,
+  /**
+   * Whether the relay is routed through the workspace's hub. Closed by default: a
+   * session may address the hub, and the hub may address anyone, while a relay
+   * between two members is refused. `false` reopens the peer-to-peer mesh.
+   */
+  relayHubOnly: true,
 }
 
 /**
@@ -91,6 +97,10 @@ function normalizeConfig(value) {
       throw new Error('relayStorePath must be an absolute path')
     }
     config.relayStorePath = raw.relayStorePath
+  }
+  if (raw.relayHubOnly !== undefined && raw.relayHubOnly !== null) {
+    if (typeof raw.relayHubOnly !== 'boolean') throw new Error('relayHubOnly must be a boolean')
+    config.relayHubOnly = raw.relayHubOnly
   }
   return config
 }
