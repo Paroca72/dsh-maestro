@@ -94,11 +94,13 @@ in. The Host half gives every session of a workspace five tools:
 - **Work is routed through the hub.** A relay must touch the hub at one end: the hub
   addresses any session, a session addresses the hub, and a relay between two sessions
   that are neither is **refused**, with a hint telling the model to ask the hub to pass
-  the request on. This is the default (`relayHubOnly: true`) because a model left to
-  itself creates peer-to-peer traffic the person never asked for; `relayHubOnly: false`
-  in the row config reopens the free mesh. The answer leg is not a delivery, so replies
-  keep flowing both ways, and a refusal is recorded in the ledger as `refused`: a bypass
-  attempt shows up in the panel and interrupts nobody's chat.
+  the request on. The switch is **per workspace**, in the relay panel ("Route every relay
+  through the hub"), and it is closed by default — that default is the row config's
+  `relayHubOnly` — because a model left to itself creates peer-to-peer traffic the person
+  never asked for. Clearing the switch in the panel returns the workspace to the
+  deployment default. The answer leg is not a delivery, so replies keep flowing both
+  ways, and a refusal is recorded in the ledger as `refused`: a bypass attempt shows up
+  in the panel and interrupts nobody's chat.
 - **Independent work runs in parallel.** Every relay tool is declared safe to run
   beside a sibling call, so when one session addresses several siblings in the same
   step the driver dispatches those calls together instead of one relay per step.
@@ -179,7 +181,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `relayMaxInFlight` | `4` | Most relays in flight per workspace (1–16). |
 | `relayAskTimeoutMs` | `120000` | Default wait of `ask_session`, in milliseconds (5000–600000). |
 | `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
-| `relayHubOnly` | `true` | Whether the relay is routed through the workspace's hub: a relay between two sessions that are neither is refused. `false` reopens the peer-to-peer mesh. |
+| `relayHubOnly` | `true` | Deployment default for the per-workspace routing switch: with it closed, a relay between two sessions that are neither is refused. The relay panel overrides it for one workspace. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -228,7 +230,10 @@ server to the authenticated page:
   → the new configuration. An unknown key, an out-of-range limit and a hub that is
   not a session id are refused with `400`; a retired key such as `labels` is
   refused too. This route is the only writer of the person's
-  configuration, and no relay can reach it.
+  configuration, and no relay can reach it. `settings` is a patch of that workspace: it
+  touches only the keys it names, so switching the routing cannot drop a limit set
+  earlier. `"hubOnly": false` opens that workspace's routing, `true` closes it, and
+  `null` clears the workspace's own value so the deployment default applies again.
 - `GET /maestro/relay/ledger?sessionId=<id>&limit=<n>` → the workspace's recorded
   relays, oldest first (at most 200, default 50), each with its state, the sessions
   involved, the turn and the answer text — or, for a refused one, its reason.

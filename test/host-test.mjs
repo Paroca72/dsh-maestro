@@ -970,6 +970,41 @@ check('the hub is told that the routing comes through it',
   closedHubNotice.includes('routed through this session') && closedHubNotice.includes('designated this session as the hub')
   && closedHubNotice.includes('Ask one of them with tell_session'), closedHubNotice.slice(0, 360))
 
+// The switch is per workspace, and the panel is where it is flipped.
+const openedRouting = await closedHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  workspaceId: closedWorkspace.id,
+  settings: { maxHops: 2, hubOnly: false },
+})
+check('a workspace can open its own routing from the panel',
+  openedRouting.status === 200 && openedRouting.body?.value?.settings?.hubOnly === false
+  && openedRouting.body?.value?.settings?.maxHops === 2, openedRouting.body?.value)
+const closedFile = JSON.parse(fs.readFileSync(path.join(root, 'closed-relay.json'), 'utf8'))
+  .workspaces['workspace:workspace-closed']
+check('the workspace switch is durable on disk',
+  closedFile?.settings?.hubOnly === false && closedFile?.settings?.maxHops === 2, closedFile?.settings)
+const directRelay = await closedTellTool.execute({ peer: closedIds[1], task: 'ora possiamo parlare' }, asMember)
+check('with that workspace open, two members may address each other',
+  directRelay.ok === true && closedHost.inboxOf(closedIds[1]).length === 2, directRelay)
+const clearedRouting = await closedHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  workspaceId: closedWorkspace.id,
+  settings: { hubOnly: null },
+})
+check('clearing the switch leaves the other limits of that workspace alone',
+  clearedRouting.status === 200 && clearedRouting.body?.value?.settings?.hubOnly === undefined
+  && clearedRouting.body?.value?.settings?.maxHops === 2, clearedRouting.body?.value)
+const closedAgain = await closedHost.call('GET', relayModule.CONFIG_ROUTE + '?workspaceId=' + closedWorkspace.id)
+check('the panel is told the routing that applies, and the deployment default',
+  closedAgain.body?.value?.settings?.hubOnly === true && closedAgain.body?.value?.defaults?.hubOnly === true,
+  closedAgain.body?.value?.settings)
+const refusedAgain = await closedTellTool.execute({ peer: closedIds[1], task: 'di nuovo diretto' }, asMember)
+check('with the switch cleared, the deployment default closes the routing again',
+  refusedAgain.ok === false && refusedAgain.error === 'not-through-hub', refusedAgain)
+const notASwitch = await closedHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  workspaceId: closedWorkspace.id,
+  settings: { hubOnly: 'no' },
+})
+check('the switch refuses a value that is not a boolean', notASwitch.status === 400, notASwitch.body)
+
 const changeEvent = await peerHost.advance(peerIds[1], 'workspace/changes', {})
 await peerHost.advance(peerIds[1], 'turn/end', { turn: 12, reason: { kind: 'completed' } })
 peerHost.changes.set(peerIds[1] + ':' + changeEvent.seq, {

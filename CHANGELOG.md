@@ -6,6 +6,23 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.5.0] - 2026-12-02
+
+### Added
+
+- The routing switch is **per workspace**, and the relay panel carries it as a checkbox
+  ("Route every relay through the hub"): one workspace can keep its work going through
+  the hub while another keeps the free mesh, and the row config's `relayHubOnly` is now
+  only the deployment default. `PUT /maestro/relay/config` accepts `settings.hubOnly` as
+  a boolean, and `null` clears the workspace's own value so the default applies again.
+
+### Changed
+
+- A `settings` patch touches only the keys it names. It used to replace the whole map, so
+  the panel switching the routing would have dropped every other limit that workspace had
+  set — and a `null` would have been stored as a value, which the effective settings read
+  as "not closed", silently losing the safety default.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

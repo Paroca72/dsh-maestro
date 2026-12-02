@@ -826,3 +826,17 @@ Config accetta `relayHubOnly` booleano, rifiuta il resto e ha il default chiuso)
 **Limite dichiarato.** Il plugin governa il relay: due sessioni dello stesso progetto
 possono ancora scambiarsi informazioni con un file condiviso o una shell, e li' non c'e'
 cancello. La chiusura vale dalle richieste successive alla ricarica del plugin.
+
+**Aggiunta (stessa giornata).** L'interruttore doveva essere per singolo workspace, non
+di deployment: `hubOnly` entra nella mappa delle impostazioni del workspace (con
+`SWITCHES` accanto a `LIMIT_RANGE` per i valori booleani) e il pannello lo espone come
+casella, mentre la riga di config resta il default. Nello stesso passaggio la patch delle
+impostazioni e' diventata una vera patch: tocca solo le chiavi che nomina e un `null`
+cancella esattamente quella chiave. Prima sostituiva l'intera mappa, quindi accendere la
+rotta dal pannello avrebbe cancellato i limiti numerici del workspace — e, peggio, un
+`null` sarebbe finito *dentro* la mappa, dove `{...defaults, ...stored}` lo avrebbe
+riportato come valore: `limits.hubOnly === true` falso, cioe' default di sicurezza perso
+in silenzio e rotta di nuovo aperta. Verifica: host **166/166** (erano 159); il controllo
+"cancellare l'interruttore lascia in pace gli altri limiti di quel workspace" e' stato
+provato al negativo ripristinando la sostituzione, e tre controlli sono diventati rossi,
+incluso quello che pretende il default chiuso dopo il `null`.

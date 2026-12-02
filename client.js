@@ -417,6 +417,8 @@ window.__ModuleLoader__.load({
         'relay.expired': 'expired',
         'relay.refused': 'refused',
         'relay.refusedWhy': 'Refused: the request did not go through the hub.',
+        'relay.hubOnly': 'Route every relay through the hub',
+        'relay.hubOnlyHint': 'Off, and two sessions may address each other directly.',
       },
       it: {
         'relay.menu': 'Maestro: relay tra sessioni…',
@@ -435,6 +437,8 @@ window.__ModuleLoader__.load({
         'relay.expired': 'scaduto',
         'relay.refused': 'rifiutato',
         'relay.refusedWhy': 'Rifiutato: la richiesta non passava dall\'hub.',
+        'relay.hubOnly': 'Fai passare ogni relay dall\'hub',
+        'relay.hubOnlyHint': 'Spento, due sessioni possono parlarsi direttamente.',
       },
     }
 
@@ -905,6 +909,7 @@ window.__ModuleLoader__.load({
             status: 'idle',
             peers: [],
             hub: null,
+            hubOnly: true,
             problem: null,
             relays: [],
             busy: false,
@@ -976,6 +981,7 @@ window.__ModuleLoader__.load({
                   status: 'ready',
                   peers: peers.peers,
                   hub: config.hub ?? null,
+                  hubOnly: config.settings?.hubOnly !== false,
                   problem: peers.storeProblem ?? config.storeProblem ?? null,
                   relays: ledger.relays ?? [],
                   busy: false,
@@ -990,11 +996,16 @@ window.__ModuleLoader__.load({
             return () => { cancelled = true }
           }, [workspaceId, nonce])
 
-          /** Send the designated hub of this workspace, then close the window. */
+          /** Send the workspace's routing and its designated hub, then close. */
           async function save() {
             setView((current) => ({ ...current, busy: true, error: null }))
             try {
-              await relayPut({ workspaceId, hub: view.hub ?? null })
+              await relayPut({
+                workspaceId,
+                hub: view.hub ?? null,
+                // The workspace's own switch: the deployment default is the row config.
+                settings: { hubOnly: view.hubOnly === true },
+              })
               // The write is the whole point of the window, so there is nothing left
               // to do in it: it closes, and reopening reads what was stored.
               relayOpen(null)
@@ -1095,6 +1106,16 @@ window.__ModuleLoader__.load({
                   : h('div', { key: 'store', className: 'maestro-error' }, `${translate('state.storeProblem')} ${view.problem}`),
               ]),
               h('div', { key: 'body', className: 'maestro-dialog-body' }, [
+                h('label', { key: 'routing', className: 'maestro-peer-hub' }, [
+                  h('input', {
+                    key: 'switch',
+                    type: 'checkbox',
+                    checked: view.hubOnly === true,
+                    onChange: (event) => setView((current) => ({ ...current, hubOnly: event.target.checked === true })),
+                  }),
+                  translate('relay.hubOnly'),
+                ]),
+                h('div', { key: 'routingHint', className: 'maestro-hint' }, translate('relay.hubOnlyHint')),
                 peers.length === 0
                   ? null
                   : h('div', { key: 'peersTitle', className: 'maestro-section' }, translate('relay.sessions')),
