@@ -115,6 +115,12 @@ in. The Host half gives every session of a workspace six tools:
   new dependency, a public interface — is asked of the person straight away, with the
   recommendation and the alternatives, and their answer is what gets recorded. The relay
   panel lists them all, and one the person has not seen yet is marked.
+- **The relay window is four sections, not one scroll.** *Plan* is the card you decide on —
+  the state, the budget, the request folded to three lines, and one row per step that opens
+  when you want to read what it asks — followed by the decisions taken without asking,
+  folded while there is nothing to review. *Sessions* holds the hub choice, *Relays* the
+  ledger, *Settings* the two switches (and *Save* is what writes them). A dot marks the
+  section that wants you.
 - **Independent work runs in parallel.** Every relay tool is declared safe to run
   beside a sibling call, so when one session addresses several siblings in the same
   step the driver dispatches those calls together instead of one relay per step.

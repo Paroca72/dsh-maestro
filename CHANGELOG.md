@@ -6,6 +6,19 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.11.0] - 2026-12-04
+
+### Changed
+
+- **The relay window is four sections instead of one scroll.** The plan's own request used to
+  arrive as one unbroken paragraph, and the switches, the plan, the decisions, the sessions and
+  the ledger all shared the same column, so the window grew past the screen and the part that
+  needed an answer was buried at the top of a wall of text. It now opens on *Plan*: the state
+  and the budget, the request folded to three lines behind *Show all*, and one row per step
+  that opens when you want to read what it asks — next to the decisions taken without asking,
+  folded while there is nothing to review. *Sessions* holds the hub choice, *Relays* the ledger,
+  *Settings* the two per-workspace switches, and a dot marks the section that wants you.
+
 ## [0.10.1] - 2026-12-04
 
 ### Fixed

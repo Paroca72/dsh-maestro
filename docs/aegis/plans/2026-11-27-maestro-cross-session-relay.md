@@ -1093,3 +1093,45 @@ decision as light is not stopped mechanically. What stops it is the end-of-work 
 panel list - the person sees every light decision and can change it - and the tool
 description states the boundary with the examples the person gave. Judging the decision
 itself would need a model, and that is not this plugin's job.
+
+## Amendment 13 - the relay window becomes four sections (2026-12-04, version 0.11.0)
+
+**What the person saw.** A screenshot of the window: plan #3 as a request filling a screen and
+a half as a single paragraph, then the steps as a numbered block, in one column that also held
+the two switches, the decisions, the sessions and the ledger. Nothing in it was wrong and all
+of it was readable, one screen at a time; the gate had become a document, and a document that
+long is not checked.
+
+**What changed.** Four sections, one at a time, in the order the person meets them. *Plan*:
+state, budget and how it was authorized; the request folded to three lines behind *Show all*;
+one row per step, opened on demand. *Sessions*: the hub choice. *Relays*: the ledger.
+*Settings*: the two switches, and the line that says Save writes them. The decisions taken
+alone fold under the plan, open by themselves while one is unreviewed, and a dot marks the
+section that wants the person. The window still closes on the same *Save* and *Close*, and
+opening it always starts on *Plan*, folded.
+
+**Why sections alone were not the answer.** Tabs would have moved the wall behind a second
+wall. The plan's own text had to lose its default size: the request is context, the steps are
+what is being authorized, and a step is worth reading one at a time. Its row carries the
+recipient, the first line of what it asks and the relays it has spent; the detail opens in a
+box that scrolls on its own, so the window stops growing with the length of the plan.
+
+**Verification.** Bundle 16/16, two of them new: the window has its sections and folds the
+plan, both language blocks declare the same keys, and (inside the first) only one window
+claims the fixed `.maestro-panel` class. The second one found real drift - the dictionaries
+were compared by hand until now. Host 204/204 unchanged, `npm test` green.
+
+The window itself was rendered, not guessed at: the stylesheet was lifted out of `client.js`
+and applied to the live plan of the workspace (five steps, five decisions taken alone) with
+headless Chrome, and measured. That is how the collision surfaced - the section container was
+first called `maestro-panel`, a name the directories window already owns for a `position:
+fixed` box, so the entire body of the relay window left the dialog's flow: a 560px dialog
+with a 720px plan painted outside it and no height of its own. Nothing about it fails in a
+test; it is only visible. The container is now `maestro-relay-pane`, and the check above keeps
+the name from being borrowed again.
+
+**Limit declared.** The rendering check runs against a copy of the stylesheet in a plain page,
+not against the running application, so the theme tokens are approximated there and a defect
+that comes only from the app shell would not appear. A step's text is free-form, so one very
+long step still scrolls inside its own box, and nothing is paginated. Whether the request is
+folded is decided by a length threshold (240 characters), not by measuring what is painted.

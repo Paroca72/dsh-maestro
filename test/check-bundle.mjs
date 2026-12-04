@@ -216,7 +216,8 @@ await ok('a filed plan is reviewed in the conversation', () => {
   if (client.includes('maestro-planbar')) throw new Error('the retired plan bar is back in the client')
 })
 
-await ok('a successful save closes the relay window', () => {  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+await ok('a successful save closes the relay window', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   const at = client.indexOf('async function save()')
   if (at < 0) throw new Error('client.js has no save action for the relay configuration')
   // The window is a dialog with one job, so the write must also dismiss it: it used
@@ -224,6 +225,50 @@ await ok('a successful save closes the relay window', () => {  const client = fs
   const end = client.indexOf('\n          }\n', at)
   const body = client.slice(at, end < 0 ? client.length : end)
   if (!body.includes('relayOpen(null)')) throw new Error('a successful save leaves the window open')
+})
+
+await ok('the relay window keeps its sections apart', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  // Deciding, choosing the hub, reading the traffic and the switches shared one
+  // scroll: the plan's own text then made the whole window unreadable.
+  for (const tab of ['relay.tab.sessions', 'relay.tab.relays', 'relay.tab.settings']) {
+    if (!client.includes(tab)) throw new Error('client.js lost the ' + tab + ' section')
+  }
+  if (!client.includes("className: 'maestro-tabs'")) throw new Error('the relay window has no sections row')
+  if (!client.includes('tabPanel')) throw new Error('the window renders one body for every section')
+  // The directories window owns `.maestro-panel`, and it is positioned `fixed`: reusing
+  // the name in the relay window takes its children out of the dialog's flow, which
+  // collapses the dialog and lets the plan paint outside it. So only one window may
+  // claim that class, and the relay window is not it.
+  const fixedPanel = (client.match(/className: 'maestro-panel'/g) ?? []).length
+  if (fixedPanel !== 1) throw new Error('the fixed panel class is claimed ' + fixedPanel + ' times, expected 1')
+  if (!client.includes("className: 'maestro-relay-pane'")) throw new Error('the relay window has no section container of its own')
+  // The plan is a decision first and a document second: the request folds, and a
+  // step is a row that opens instead of a paragraph handed to the person.
+  if (!client.includes('maestro-request-text')) throw new Error('the plan request is no longer folded')
+  if (!client.includes('relay.planShowRequest')) throw new Error('the folded request cannot be unfolded')
+  if (!client.includes("className: 'maestro-step'")) throw new Error('plan steps are no longer rows that open')
+  if (client.includes('maestro-plan-steps')) throw new Error('the plan is a wall of steps again')
+})
+
+await ok('the relay window translates the same keys in both languages', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  const start = client.indexOf('const RELAY_DICTS')
+  const english = client.indexOf('en: {', start)
+  const italian = client.indexOf('it: {', start)
+  if (start < 0 || english < 0 || italian < 0) throw new Error('the relay dictionaries are gone')
+  // Both blocks are written with the same indentation, which is what lets this read
+  // them without evaluating the client half.
+  const keys = (text) => [...text.matchAll(/^ {8}'([^']+)':/gm)].map((match) => match[1])
+  const en = keys(client.slice(english, italian))
+  const it = keys(client.slice(italian, client.indexOf('\n    }', italian)))
+  if (en.length === 0) throw new Error('the English block declares no key')
+  for (const key of en) {
+    if (!it.includes(key)) throw new Error('the Italian block is missing ' + key)
+  }
+  for (const key of it) {
+    if (!en.includes(key)) throw new Error('the English block is missing ' + key)
+  }
 })
 
 await ok('icon.svg', () => {

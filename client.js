@@ -276,14 +276,114 @@ window.__ModuleLoader__.load({
 .maestro-ledger-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
 .maestro-ledger-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maestro-ledger-text { margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.maestro-plan {
-  margin-top: 8px;
-  border: 1px solid var(--dsw-alias-border-secondary);
-  border-radius: 6px;
-  padding: 8px;
+/* Sections: one at a time. Deciding, choosing, reading the traffic and configuring
+   the workspace used to share one scroll, which is what made the window a wall. */
+.maestro-tabs {
+  display: flex; align-items: center; gap: 2px;
+  padding: 0 12px; border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
-.maestro-plan-steps { margin: 4px 0 0; padding-left: 18px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
-.maestro-plan-actions { display: flex; gap: 8px; margin-top: 8px; }
+.maestro-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  border: none; background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; padding: 8px 9px; cursor: pointer;
+  border-radius: 8px 8px 0 0;
+}
+.maestro-tab:hover { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.maestro-tab.is-active {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary);
+}
+.maestro-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.maestro-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-brand-primary); }
+.maestro-relay-pane { padding-top: 10px; }
+.maestro-relay-pane .maestro-peers, .maestro-relay-pane .maestro-ledger { margin-top: 8px; }
+.maestro-section-hint { margin-left: 6px; font-weight: 400; }
+.maestro-plan {
+  margin-top: 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  padding: 10px 12px 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.maestro-plan-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 11px;
+}
+/* The request folded to three lines: it is context, not the thing to read. */
+.maestro-request {
+  margin-top: 10px; padding: 8px 10px;
+  border-left: 2px solid var(--dsw-alias-border-l2); border-radius: 0 8px 8px 0;
+  background: var(--dsw-alias-bg-base);
+}
+.maestro-request-label { color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 600; }
+.maestro-request-text { margin-top: 4px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.maestro-request-text.is-clamped {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden; white-space: normal;
+}
+.maestro-more {
+  border: none; background: transparent; color: var(--dsw-alias-brand-primary);
+  font: inherit; font-size: 11px; padding: 4px 0 0; cursor: pointer;
+}
+.maestro-more:hover { text-decoration: underline; }
+/* A step is a row you open, not a paragraph you are handed: the plan stays a
+   table of contents until the person asks for one step's detail. */
+.maestro-step {
+  margin-top: 6px; border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px; background: var(--dsw-alias-bg-base);
+}
+.maestro-step > summary, .maestro-decisions > summary {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; cursor: pointer; font-size: 12px; list-style: none;
+}
+.maestro-step > summary::-webkit-details-marker,
+.maestro-decisions > summary::-webkit-details-marker { display: none; }
+.maestro-step-caret {
+  flex: none; color: var(--dsw-alias-label-secondary); font-size: 10px;
+  transition: transform 120ms ease;
+}
+.maestro-step[open] > summary .maestro-step-caret,
+.maestro-decisions[open] > summary .maestro-step-caret { transform: rotate(90deg); }
+.maestro-step > summary:hover { background: var(--dsw-alias-bg-layer-1); border-radius: 8px; }
+.maestro-step > summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.maestro-step-n {
+  flex: none; display: grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary); font-size: 10px;
+}
+.maestro-step-to {
+  flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 600;
+}
+.maestro-step-brief {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+}
+.maestro-step-body {
+  max-height: 220px; overflow-y: auto;
+  padding: 2px 12px 10px 44px; color: var(--dsw-alias-label-secondary);
+  font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.maestro-plan-actions { display: flex; gap: 8px; margin-top: 10px; }
+.maestro-decisions {
+  margin-top: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
+}
+.maestro-decisions-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600;
+}
+.maestro-decision-list { padding: 0 10px 10px; }
+.maestro-decision { padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }
+.maestro-decision-q {
+  font-size: 12px; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden;
+}
+.maestro-decision-a { margin-top: 2px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.maestro-decision.is-unseen .maestro-decision-q::before {
+  content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--dsw-alias-brand-primary); margin-right: 6px; vertical-align: middle;
+}
 `
 
     /** One folder with a plus: "this session, and more directories". */
@@ -435,6 +535,16 @@ window.__ModuleLoader__.load({
         'relay.planNone': 'No plan in this workspace.',
         'relay.planRequest': 'What you asked',
         'relay.planBudget': 'relays spent',
+        'relay.planSteps': 'Steps',
+        'relay.planStepsHint': '— open a step to read it',
+        'relay.planShowRequest': 'Show all',
+        'relay.planHideRequest': 'Show less',
+        'relay.tabs': 'Sections of this panel',
+        'relay.tab.sessions': 'Sessions',
+        'relay.tab.relays': 'Relays',
+        'relay.tab.settings': 'Settings',
+        'relay.saveHint': 'Save writes the hub and these switches for this workspace.',
+        'relay.planNoDecisions': 'Nothing yet: the team leader has not decided anything on its own.',
         'relay.planApprove': 'Approve',
         'relay.planReject': 'Refuse',
         'relay.planClose': 'Close the plan',
@@ -472,6 +582,16 @@ window.__ModuleLoader__.load({
         'relay.planNone': 'Nessun piano in questo workspace.',
         'relay.planRequest': 'Cosa hai chiesto',
         'relay.planBudget': 'relay spesi',
+        'relay.planSteps': 'Passi',
+        'relay.planStepsHint': '— apri un passo per leggerlo',
+        'relay.planShowRequest': 'Mostra tutto',
+        'relay.planHideRequest': 'Mostra meno',
+        'relay.tabs': 'Sezioni di questo pannello',
+        'relay.tab.sessions': 'Sessioni',
+        'relay.tab.relays': 'Relay',
+        'relay.tab.settings': 'Impostazioni',
+        'relay.saveHint': 'Salva scrive l\'hub e questi interruttori per questo workspace.',
+        'relay.planNoDecisions': 'Ancora niente: il team leader non ha deciso nulla da solo.',
         'relay.planApprove': 'Approva',
         'relay.planReject': 'Rifiuta',
         'relay.planClose': 'Chiudi il piano',
@@ -981,6 +1101,10 @@ window.__ModuleLoader__.load({
             busy: false,
             error: null,
           })
+          // Which section is open, and whether the request is unfolded: both belong to
+          // the window, not to the store, and both go back to their start on reopening.
+          const [tab, setTab] = React.useState('plan')
+          const [requestOpen, setRequestOpen] = React.useState(false)
 
           const dialog = React.useRef(null)
 
@@ -1033,6 +1157,8 @@ window.__ModuleLoader__.load({
           React.useEffect(() => {
             if (workspaceId === null) return undefined
             let cancelled = false
+            setTab('plan')
+            setRequestOpen(false)
             setView((current) => ({ ...current, status: 'loading', error: null }))
             void (async () => {
               try {
@@ -1158,9 +1284,16 @@ window.__ModuleLoader__.load({
           })
 
           const plan = view.plan
-          // What the hub decided on its own, newest last: a decision still waiting to be
-          // shown to the person carries a dot, so the list says what is not settled yet.
-          const decisionList = (view.decisions ?? []).slice(-8)
+          const planSteps = plan === null || plan === undefined ? [] : (plan.steps ?? [])
+          // What one step may spend: the store gives a plan two relays per step, and
+          // reading it back from the plan keeps the chip honest if that ever moves.
+          const relaysPerStep = planSteps.length === 0
+            ? 0
+            : Math.max(1, Math.floor((plan.budget ?? 0) / planSteps.length))
+          // The plan is one card whatever it holds: a short line the person can decide
+          // on, the request folded to three lines, and the steps as a table of contents
+          // that opens one step at a time. A wall of text is a card nobody reads, and a
+          // gate nobody reads is a gate nobody checks.
           const planAction = (key, label, action, primary) => h('button', {
             key,
             className: `maestro-action${primary === true ? ' is-primary' : ' is-quiet'}`,
@@ -1168,8 +1301,11 @@ window.__ModuleLoader__.load({
             disabled: view.busy === true,
             onClick: () => void decide(action),
           }, translate(label))
-          // The plan card is the whole point of the gate: what the hub intends, against
-          // the request it answers, with the decision in the person's hands.
+          const brief = (text, max) => {
+            const line = String(text ?? '').split('\n').map((entry) => entry.trim()).find((entry) => entry !== '')
+            if (line === undefined) return ''
+            return line.length > max ? `${line.slice(0, max)}…` : line
+          }
           const planCard = plan === null || plan === undefined
             ? h('div', { key: 'plan', className: 'maestro-empty' }, translate('relay.planNone'))
             : h('div', { key: 'plan', className: 'maestro-plan' }, [
@@ -1177,22 +1313,138 @@ window.__ModuleLoader__.load({
                 h('span', { key: 'title', className: 'maestro-ledger-from' }, `${translate('relay.plan')} #${plan.planId}`),
                 h('span', { key: 'state', className: 'maestro-chip' }, translate('relay.planState.' + plan.state)),
               ]),
-              h('div', { key: 'request', className: 'maestro-ledger-text' },
-                `${translate('relay.planRequest')}: ${plan.request}`),
-              h('ul', { key: 'steps', className: 'maestro-plan-steps' }, (plan.steps ?? []).map((step) => h('li', {
-                key: String(step.n),
-              }, `${step.n}. ${step.peer} — ${step.ask}`))),
-              h('div', { key: 'budget', className: 'maestro-hint' },
-                `${plan.used}/${plan.budget} ${translate('relay.planBudget')}`),
-              plan.decidedBy === 'chat' || plan.decidedBy === 'review'
-                ? h('div', { key: 'decided', className: 'maestro-hint' }, translate('relay.planByChat'))
+              h('div', { key: 'meta', className: 'maestro-plan-meta' }, [
+                h('span', { key: 'steps' }, `${translate('relay.planSteps')}: ${planSteps.length}`),
+                h('span', { key: 'spent' }, `${plan.used}/${plan.budget} ${translate('relay.planBudget')}`),
+                plan.decidedBy === 'chat' || plan.decidedBy === 'review'
+                  ? h('span', { key: 'decided' }, translate('relay.planByChat'))
+                  : null,
+              ]),
+              h('div', { key: 'request', className: 'maestro-request' }, [
+                h('div', { key: 'label', className: 'maestro-request-label' }, translate('relay.planRequest')),
+                h('div', {
+                  key: 'text',
+                  className: `maestro-request-text${requestOpen === true ? '' : ' is-clamped'}`,
+                }, plan.request),
+              ]),
+              plan.request.length > 240
+                ? h('button', {
+                  key: 'more',
+                  className: 'maestro-more',
+                  type: 'button',
+                  onClick: () => setRequestOpen((current) => current !== true),
+                }, translate(requestOpen === true ? 'relay.planHideRequest' : 'relay.planShowRequest'))
                 : null,
+              planSteps.length === 0 ? null : h('div', { key: 'stepsLabel', className: 'maestro-section' }, [
+                h('span', { key: 'title' }, translate('relay.planSteps')),
+                h('span', { key: 'hint', className: 'maestro-section-hint' }, translate('relay.planStepsHint')),
+              ]),
+              planSteps.length === 0 ? null : h('div', { key: 'steps' }, planSteps.map((step) => h('details', {
+                key: String(step.n),
+                className: 'maestro-step',
+              }, [
+                h('summary', { key: 'sum', className: 'maestro-step-sum' }, [
+                  h('span', { key: 'caret', className: 'maestro-step-caret', 'aria-hidden': 'true' }, '▸'),
+                  h('span', { key: 'n', className: 'maestro-step-n' }, String(step.n)),
+                  h('span', {
+                    key: 'to',
+                    className: 'maestro-step-to',
+                    title: step.toName ?? step.to,
+                  }, step.toName ?? step.to),
+                  h('span', { key: 'brief', className: 'maestro-step-brief' }, brief(step.ask, 90)),
+                  h('span', {
+                    key: 'relays',
+                    className: 'maestro-chip',
+                    title: translate('relay.planBudget'),
+                  }, `${step.relays ?? 0}/${relaysPerStep}`),
+                ]),
+                h('div', { key: 'body', className: 'maestro-step-body' }, step.ask),
+              ]))),
               h('div', { key: 'actions', className: 'maestro-plan-actions' }, [
                 plan.state === 'proposed' ? planAction('approve', 'relay.planApprove', 'approve', true) : null,
                 plan.state === 'proposed' ? planAction('reject', 'relay.planReject', 'reject', false) : null,
                 plan.state === 'approved' ? planAction('close', 'relay.planClose', 'close', false) : null,
               ]),
             ])
+
+          // What the hub decided on its own, newest first. A decision still waiting to
+          // be shown to the person carries a dot, and the count is the whole reason the
+          // section exists: it is folded while there is nothing to review.
+          const decisionList = (view.decisions ?? []).slice(-8).reverse()
+          const takenAlone = (view.decisions ?? []).filter((entry) => entry.reviewedAt === null).length
+          const decisionsBlock = h('details', {
+            key: 'decisions',
+            className: 'maestro-decisions',
+            open: takenAlone > 0,
+          }, [
+            h('summary', { key: 'sum', className: 'maestro-decisions-sum' }, [
+              h('span', { key: 'caret', className: 'maestro-step-caret', 'aria-hidden': 'true' }, '▸'),
+              h('span', { key: 'title', className: 'maestro-decisions-title' }, translate('relay.decisions')),
+              decisionList.length === 0
+                ? null
+                : h('span', { key: 'n', className: 'maestro-chip' }, String((view.decisions ?? []).length)),
+            ]),
+            decisionList.length === 0
+              ? h('div', { key: 'none', className: 'maestro-empty' }, translate('relay.planNoDecisions'))
+              : h('div', { key: 'list', className: 'maestro-decision-list' }, decisionList.map((entry) => h('div', {
+                key: String(entry.id),
+                className: `maestro-decision${entry.reviewedAt === null ? ' is-unseen' : ''}`,
+              }, [
+                h('div', { key: 'q', className: 'maestro-decision-q', title: entry.question }, entry.question),
+                h('div', { key: 'a', className: 'maestro-decision-a', title: entry.chosen }, `→ ${entry.chosen}`),
+              ]))),
+          ])
+
+          // Four sections, one at a time: deciding on the plan, choosing the hub,
+          // reading the traffic, and the switches that govern the workspace. The panel
+          // used to stack all four in one scroll, which is what made it unreadable.
+          const TABS = [
+            { id: 'plan', label: translate('relay.plan'), dot: (plan !== null && plan !== undefined && plan.state === 'proposed') || takenAlone > 0 },
+            { id: 'sessions', label: translate('relay.tab.sessions'), dot: false },
+            { id: 'relays', label: translate('relay.tab.relays'), dot: false },
+            { id: 'settings', label: translate('relay.tab.settings'), dot: false },
+          ]
+          const tabPanel = tab === 'sessions'
+            ? h('div', { key: 'panel-sessions', className: 'maestro-relay-pane' }, [
+              h('div', { key: 'hint', className: 'maestro-hint' }, translate('relay.hint')),
+              peers.length === 0
+                ? h('div', { key: 'empty', className: 'maestro-empty' }, translate('state.empty'))
+                : h('ul', { key: 'peers', className: 'maestro-peers' }, rows),
+            ])
+            : tab === 'relays'
+              ? h('div', { key: 'panel-relays', className: 'maestro-relay-pane' }, [
+                ledger.length === 0
+                  ? h('div', { key: 'empty', className: 'maestro-empty' }, translate('relay.ledgerEmpty'))
+                  : h('ul', { key: 'ledger', className: 'maestro-ledger' }, ledger),
+              ])
+              : tab === 'settings'
+                ? h('div', { key: 'panel-settings', className: 'maestro-relay-pane' }, [
+                  h('label', { key: 'routing', className: 'maestro-peer-hub' }, [
+                    h('input', {
+                      key: 'switch',
+                      type: 'checkbox',
+                      checked: view.hubOnly === true,
+                      onChange: (event) => setView((current) => ({ ...current, hubOnly: event.target.checked === true })),
+                    }),
+                    translate('relay.hubOnly'),
+                  ]),
+                  h('div', { key: 'routingHint', className: 'maestro-hint' }, translate('relay.hubOnlyHint')),
+                  h('label', { key: 'planning', className: 'maestro-peer-hub' }, [
+                    h('input', {
+                      key: 'switch',
+                      type: 'checkbox',
+                      checked: view.planGate === true,
+                      onChange: (event) => setView((current) => ({ ...current, planGate: event.target.checked === true })),
+                    }),
+                    translate('relay.planGate'),
+                  ]),
+                  h('div', { key: 'planningHint', className: 'maestro-hint' }, translate('relay.planGateHint')),
+                  h('div', { key: 'saveHint', className: 'maestro-hint' }, translate('relay.saveHint')),
+                ])
+                : h('div', { key: 'panel-plan', className: 'maestro-relay-pane' }, [
+                  planCard,
+                  decisionsBlock,
+                ])
 
           return h('div', { className: 'maestro-overlay' }, [
             h('style', { key: 'style' }, CSS),
@@ -1235,47 +1487,24 @@ window.__ModuleLoader__.load({
                   ? null
                   : h('div', { key: 'store', className: 'maestro-error' }, `${translate('state.storeProblem')} ${view.problem}`),
               ]),
-              h('div', { key: 'body', className: 'maestro-dialog-body' }, [
-                h('label', { key: 'routing', className: 'maestro-peer-hub' }, [
-                  h('input', {
-                    key: 'switch',
-                    type: 'checkbox',
-                    checked: view.hubOnly === true,
-                    onChange: (event) => setView((current) => ({ ...current, hubOnly: event.target.checked === true })),
-                  }),
-                  translate('relay.hubOnly'),
-                ]),
-                h('div', { key: 'routingHint', className: 'maestro-hint' }, translate('relay.hubOnlyHint')),
-                h('label', { key: 'planning', className: 'maestro-peer-hub' }, [
-                  h('input', {
-                    key: 'switch',
-                    type: 'checkbox',
-                    checked: view.planGate === true,
-                    onChange: (event) => setView((current) => ({ ...current, planGate: event.target.checked === true })),
-                  }),
-                  translate('relay.planGate'),
-                ]),
-                h('div', { key: 'planningHint', className: 'maestro-hint' }, translate('relay.planGateHint')),
-                planCard,
-                decisionList.length === 0 ? null : h('div', { key: 'decisions' }, [
-                  h('div', { key: 'title', className: 'maestro-section' }, translate('relay.decisions')),
-                  ...decisionList.map((entry) => h('div', {
-                    key: String(entry.id),
-                    className: 'maestro-ledger-text',
-                  }, `${entry.question} → ${entry.chosen}${entry.reviewedAt === null ? ' •' : ''}`)),
-                ]),
-                peers.length === 0
-                  ? null
-                  : h('div', { key: 'peersTitle', className: 'maestro-section' }, translate('relay.sessions')),
-                peers.length === 0
-                  ? null
-                  : h('div', { key: 'peersHint', className: 'maestro-hint' }, translate('relay.hint')),
-                peers.length === 0 ? null : h('ul', { key: 'peers', className: 'maestro-peers' }, rows),
-                h('div', { key: 'ledgerTitle', className: 'maestro-section' }, translate('relay.ledger')),
-                ledger.length === 0
-                  ? h('div', { key: 'ledgerEmpty', className: 'maestro-empty' }, translate('relay.ledgerEmpty'))
-                  : h('ul', { key: 'ledger', className: 'maestro-ledger' }, ledger),
-              ]),
+              h('div', {
+                key: 'tabs',
+                className: 'maestro-tabs',
+                role: 'group',
+                'aria-label': translate('relay.tabs'),
+              }, TABS.map((entry) => h('button', {
+                key: entry.id,
+                type: 'button',
+                className: `maestro-tab${tab === entry.id ? ' is-active' : ''}`,
+                'aria-pressed': tab === entry.id,
+                onClick: () => setTab(entry.id),
+              }, [
+                h('span', { key: 'label' }, entry.label),
+                entry.dot === true
+                  ? h('span', { key: 'dot', className: 'maestro-dot', 'aria-hidden': 'true' })
+                  : null,
+              ]))),
+              h('div', { key: 'body', className: 'maestro-dialog-body' }, tabPanel),
               h('div', { key: 'foot', className: 'maestro-dialog-foot' }, [
                 h('button', {
                   key: 'save',
