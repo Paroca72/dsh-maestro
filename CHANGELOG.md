@@ -6,6 +6,19 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.10.1] - 2026-12-04
+
+### Fixed
+
+- **A sibling whose title was read before it appeared stayed nameless.** The title cache
+  remembered a missing title for its whole 30-second window and was invalidated only by a
+  `session/title` event, so a session that became live afterwards — or one whose title came
+  from storage — could not be addressed by the name the catalogue had just shown, and the
+  relay answered `peer-unknown` with a list of ids instead. A missing title is now
+  remembered for 3 seconds, and a session that appears invalidates its own entry. It was
+  found by a check that failed once in this repository's own suite and passed on every
+  re-run.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
