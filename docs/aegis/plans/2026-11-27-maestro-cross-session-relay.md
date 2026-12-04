@@ -986,3 +986,34 @@ plan, not that they said yes. A hub that records an authorization from a message
 not one is possible; the person sees it in the panel and closes the plan with one click,
 and the budget bounds what it costs. The alternative - the panel as the only writer - is
 what produced this amendment.
+
+## Amendment 10 - the plan announces itself where the person is looking (2026-12-04, version 0.8.0)
+
+**What the person said.** "Ma guarda che ho dovuto scriverlo perche' non e' apparso nessun
+pannello." The relay panel is opened from the workspace row's context menu, it never opens
+by itself, and no text anywhere said so - not to the person, and not to the hub, which kept
+answering "e' pronto nel pannello relay". Amendment 9 removed the dead end (the
+conversation authorizes), but the panel stayed undiscoverable: the only place that can
+*refuse* a plan was a window nobody could find.
+
+**The fix.** A waiting plan announces itself in the conversation of the workspace it
+belongs to: a bar in `conversation.input.dock`, the full-width seat above the composer,
+with Approve, Refuse and Details - Details opening the same panel the context menu opens.
+It is registered as `maestro-relay-plan` (order 40) and renders nothing when the plan is
+absent, approved, refused or closed, or when the planning switch is off. It re-reads the
+plan every 15 seconds, because the plan is filed by another session while this one is
+open. `GET /maestro/relay/plan` now returns the workspace it resolved for a
+session-scoped read (`workspaceOf`), which is what the bar decides by and opens the panel
+with; and the hub's notice, the tool's note and its refusal hint now name the context-menu
+path, so the model stops claiming a window appeared.
+
+**Verification.** Bundle 14/14 (the new check: the dock registration, the session prop, and
+the route naming the workspace), host 192/192, `npm test` green. The slot and its props
+were read from the running page (`Slots.listSubTree` on `conversation.input.dock`: session
+scope, `sessionId` among the standard props), not guessed. The host half is live in the
+running profile; the bar needs the page reloaded once, because the Client half arrives with
+the page.
+
+**Limit declared.** The bar polls; it is not a push. Three open windows in one workspace
+would poll three times. A client service that pushes the plan event belongs to a later
+amendment, if the polling is ever felt.

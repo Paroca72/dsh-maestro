@@ -6,6 +6,18 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.8.0] - 2026-12-04
+
+### Added
+
+- **A pending plan announces itself in the conversation.** Above the composer there is now
+  a bar — "Plan #3 is waiting for your approval" — with *Approve*, *Refuse* and *Details*,
+  shown in the workspace whose plan is waiting and in no other. The relay panel never
+  opens by itself, so a plan filed in it could sit unseen while its author was told "it is
+  ready in the relay panel": this is the seat where the person is already looking, and
+  *Details* opens the same panel. `GET /maestro/relay/plan` now names the workspace it
+  resolved for a session-scoped read, which is what the bar decides by.
+
 ## [0.7.2] - 2026-12-04
 
 ### Fixed

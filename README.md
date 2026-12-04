@@ -118,8 +118,11 @@ in. The Host half gives every session of a workspace six tools:
   ahead — the hub records that with `relay_plan` action `approve`, and the plugin accepts
   it only when a message from the person really arrived after the plan was filed, which a
   relay never can — or by clicking *Approve* in the relay panel, which also refuses and
-  closes. Until then every relay the hub sends is refused, and the refusal says so
-  instead of interrupting anyone. Once approved, each relay names the step it serves
+  closes. A plan that is waiting announces itself above the composer of that workspace's
+  conversation, with *Approve*, *Refuse* and *Details*: the panel is opened from the
+  workspace row's context menu and never opens by itself. Until then every relay the hub
+  sends is refused, and the refusal says so instead of interrupting anyone. Once approved,
+  each relay names the step it serves
   (`step: <n>`), **a step is worth two relays**, and the plan as many as its steps
   allow; a relay outside the plan, or a step already spent, is refused and recorded.
   The budget is shared with the members' own relays, so a spent plan stops the whole

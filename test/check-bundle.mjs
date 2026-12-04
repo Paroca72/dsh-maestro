@@ -196,6 +196,20 @@ await ok("a plan runs only on the person's authorization", () => {
   }
 })
 
+await ok('a pending plan announces itself in the conversation', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  if (!client.includes("ctx.slots.inject('conversation.input.dock'")) {
+    throw new Error('the plan bar is no longer registered in the conversation dock')
+  }
+  if (!client.includes('props?.sessionId')) throw new Error('the plan bar does not read the session it belongs to')
+  // The bar opens the panel and decides by workspace id, so a session-scoped read of the
+  // plan has to name the workspace it resolved.
+  const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
+  if (!relay.includes('workspaceId: scope.workspace?.id ?? workspaceOf(ctx, scope.sessionId)?.id ?? null')) {
+    throw new Error('the plan route no longer names the workspace of a session-scoped read')
+  }
+})
+
 await ok('a successful save closes the relay window', () => {  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   const at = client.indexOf('async function save()')
   if (at < 0) throw new Error('client.js has no save action for the relay configuration')

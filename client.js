@@ -284,6 +284,18 @@ window.__ModuleLoader__.load({
 }
 .maestro-plan-steps { margin: 4px 0 0; padding-left: 18px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .maestro-plan-actions { display: flex; gap: 8px; margin-top: 8px; }
+.maestro-planbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--dsw-alias-border-secondary);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.maestro-planbar-text { flex: 1; min-width: 0; }
 `
 
     /** One folder with a plus: "this session, and more directories". */
@@ -439,6 +451,8 @@ window.__ModuleLoader__.load({
         'relay.planReject': 'Refuse',
         'relay.planClose': 'Close the plan',
         'relay.planByChat': 'authorized by you in the conversation',
+        'relay.planBar': 'Plan #{id} is waiting for your approval',
+        'relay.planDetails': 'Details',
         'relay.planState.proposed': 'waiting for your approval',
         'relay.planState.approved': 'approved',
         'relay.planState.rejected': 'refused by you',
@@ -475,6 +489,8 @@ window.__ModuleLoader__.load({
         'relay.planReject': 'Rifiuta',
         'relay.planClose': 'Chiudi il piano',
         'relay.planByChat': 'autorizzato da te nella conversazione',
+        'relay.planBar': 'Il piano #{id} aspetta la tua approvazione',
+        'relay.planDetails': 'Dettagli',
         'relay.planState.proposed': 'in attesa della tua approvazione',
         'relay.planState.approved': 'approvato',
         'relay.planState.rejected': 'rifiutato da te',
@@ -1281,6 +1297,79 @@ window.__ModuleLoader__.load({
           ])
         }
 
+        // The panel never opens by itself, so a plan waiting in it stayed invisible. The
+        // dock above the composer is where the person is already looking: the plan
+        // announces itself there, with the same three decisions the card holds.
+        function PlanBar(props) {
+          const sessionId = props?.sessionId ?? null
+          const [state, setState] = React.useState({ plan: null, workspaceId: null, busy: false, error: null })
+
+          React.useEffect(() => {
+            if (typeof sessionId !== 'string' || sessionId === '') return undefined
+            let cancelled = false
+            const read = async () => {
+              try {
+                const value = await relayGet(RELAY_PLAN + '?sessionId=' + encodeURIComponent(sessionId))
+                if (cancelled) return
+                setState((current) => ({
+                  ...current,
+                  plan: value.plan ?? null,
+                  workspaceId: value.workspaceId ?? null,
+                }))
+              } catch {
+                // A route that cannot answer yet is not an error worth showing here.
+                if (!cancelled) setState((current) => ({ ...current, plan: null }))
+              }
+            }
+            void read()
+            // The plan can be filed by the hub at any time, and it is filed in another
+            // session: a slow poll is what makes the bar appear without a reload.
+            const timer = setInterval(read, 15_000)
+            return () => {
+              cancelled = true
+              clearInterval(timer)
+            }
+          }, [sessionId])
+
+          async function decide(action) {
+            setState((current) => ({ ...current, busy: true, error: null }))
+            try {
+              const plan = await relayDecide({
+                workspaceId: state.workspaceId,
+                sessionId,
+                action,
+                planId: state.plan?.planId,
+              })
+              setState((current) => ({ ...current, busy: false, plan, error: null }))
+            } catch (error) {
+              setState((current) => ({ ...current, busy: false, error: String(error?.message ?? error) }))
+            }
+          }
+
+          const plan = state.plan
+          if (plan === null || plan === undefined || plan.state !== 'proposed') return null
+          const button = (key, label, action, primary) => h('button', {
+            key,
+            className: `maestro-action${primary === true ? ' is-primary' : ' is-quiet'}`,
+            type: 'button',
+            disabled: state.busy === true,
+            onClick: () => void decide(action),
+          }, translate(label))
+          return h('div', { className: 'maestro-planbar' }, [
+            h('div', { key: 'text', className: 'maestro-planbar-text' },
+              translate('relay.planBar').replace('{id}', String(plan.planId))),
+            button('approve', 'relay.planApprove', 'approve', true),
+            button('reject', 'relay.planReject', 'reject', false),
+            h('button', {
+              key: 'details',
+              className: 'maestro-action is-quiet',
+              type: 'button',
+              onClick: () => relayOpen({ workspaceId: state.workspaceId, title: '', nonce: Date.now() }),
+            }, translate('relay.planDetails')),
+            state.error === null ? null : h('span', { key: 'error', className: 'maestro-error' }, state.error),
+          ])
+        }
+
         // The menu renders the glyph its action names, so the key needs a row.
         ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
           name: 'contextMenu.icon',
@@ -1324,6 +1413,12 @@ window.__ModuleLoader__.load({
           order: 40,
           label: () => translate('control.title'),
         }, Control))
+
+        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+          name: 'conversation.input.dock',
+          id: 'maestro-relay-plan',
+          order: 40,
+        }, PlanBar))
 
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
