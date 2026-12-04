@@ -115,6 +115,12 @@ in. The Host half gives every session of a workspace six tools:
   new dependency, a public interface — is asked of the person straight away, with the
   recommendation and the alternatives, and their answer is what gets recorded. The relay
   panel lists them all, and one the person has not seen yet is marked.
+- **The cards the plugin writes speak the person's language.** Everything a review card carries
+  from the hub — the quoted request, the steps, the questions — is passed through untouched;
+  the frame around it is the plugin's own, and it follows the conversation. `relay_plan` and
+  `relay_decision` take an optional `language` tag (ISO 639-1), and with none the plugin reads
+  the language from the request the plan quotes. `en` and `it` ship; anything else falls back
+  to English instead of guessing.
 - **The relay window is four sections, not one scroll.** *Plan* is the card you decide on —
   the state, the budget, the request folded to three lines, and one row per step that opens
   when you want to read what it asks — followed by the decisions taken without asking,

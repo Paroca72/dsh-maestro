@@ -271,6 +271,21 @@ await ok('the relay window translates the same keys in both languages', () => {
   }
 })
 
+await ok('the cards the plugin writes follow the conversation language', () => {
+  const cards = fs.readFileSync(path.join(root, 'lib', 'relay-cards.js'), 'utf8')
+  for (const block of ['  en: {', '  it: {']) {
+    if (!cards.includes(block)) throw new Error('lib/relay-cards.js has no ' + block.trim() + ' block')
+  }
+  const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
+  if (!relay.includes("from './relay-cards.js'")) throw new Error('the relay never reads the card strings')
+  if (!relay.includes('cardLanguage(')) throw new Error('the relay never resolves a card language')
+  // The heading of a review card is the plugin's own prose, and an English literal here is
+  // exactly the defect this module exists to end.
+  for (const gone of ['The work needed ', 'Everything is fine', 'Why it comes up: ']) {
+    if (relay.includes(gone)) throw new Error('lib/relay.js still hardcodes card text: ' + gone)
+  }
+})
+
 await ok('icon.svg', () => {
   const file = path.join(root, 'icon.svg')
   const svg = fs.readFileSync(file, 'utf8')

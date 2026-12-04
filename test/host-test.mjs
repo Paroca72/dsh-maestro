@@ -1761,6 +1761,73 @@ const nothingOpen = await decisionTool.execute({ action: 'review' }, asReviewHub
 check('a review with nothing open asks nothing',
   nothingOpen.ok === true && nothingOpen.reviewed === 0 && reviewHost.askedQuestions.length === 5, nothingOpen)
 
+// ------------------------------------------- the card speaks the person's language
+// The frame of the card — its title, the request label, the budget line, the two buttons —
+// is the plugin's own prose, and it used to arrive in English whatever the person wrote.
+// The language is declared by the hub or read from the request it quotes, and never guessed
+// where neither says anything.
+const italianFiled = reviewPlanTool.execute({
+  request: 'Ciao, l\'applicazione windows e\' indipendente e fa le sue chiamate ad open router. Bisogna chiedere all\'app windows di che API ha bisogno.',
+  steps: [{ peer: reviewMember, ask: 'la lista delle API' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 6)
+const italianCard = reviewHost.askedQuestions[5]?.questions?.[0]
+check('a card follows the language of the request it quotes',
+  italianCard?.options?.map((option) => option.label).join(',') === 'Approva,Rifiuta'
+  && String(italianCard?.question).includes('Approvi il piano')
+  && String(italianCard?.detail).includes('Richiesta:'),
+  { labels: italianCard?.options?.map((option) => option.label), question: italianCard?.question })
+reviewAnswers[5].resolve({ answers: [{ id: 'relay-plan-review', selected: ['Approva'] }] })
+const italianApproved = await italianFiled
+check('the card\'s own word is what approves it',
+  italianApproved.ok === true && italianApproved.state === 'approved', italianApproved)
+
+// A hub that declares the language wins over what the request looks like.
+const declaredFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  language: 'it',
+  steps: [{ peer: reviewMember, ask: 'la lista delle API' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 7)
+const declaredCard = reviewHost.askedQuestions[6]?.questions?.[0]
+reviewAnswers[6].reject(new Error('ASK_CANCELLED'))
+await declaredFiled
+check('a declared language decides the card',
+  declaredCard?.options?.map((option) => option.label).join(',') === 'Approva,Rifiuta',
+  { declared: declaredCard?.options?.map((option) => option.label) })
+
+// The decisions review is the same card family: it belongs to the plan in force, and it
+// speaks the language that plan carries.
+const italianDecision = await decisionTool.execute({
+  question: 'Manteniamo il flag RequireZdr?',
+  chosen: 'Lo togliamo',
+  weight: 'light',
+}, asReviewHub)
+const italianReview = decisionTool.execute({ action: 'review' }, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 8)
+const italianReviewCard = reviewHost.askedQuestions[7]?.questions?.[0]
+check('the review of the decisions follows the plan\'s language',
+  italianDecision.ok === true
+  && italianReviewCard?.options?.map((option) => option.label).join(',') === 'Va tutto bene,Voglio cambiare qualcosa'
+  && String(italianReviewCard?.detail).includes('Manteniamo il flag RequireZdr?'),
+  { labels: italianReviewCard?.options?.map((option) => option.label) })
+reviewAnswers[7].resolve({ answers: [{ id: 'relay-decision-review', selected: ['Va tutto bene'] }] })
+await italianReview
+
+// A language this plugin does not write is not guessed at: the card falls back to English.
+const unsupportedFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  language: 'fr',
+  steps: [{ peer: reviewMember, ask: 'the API list, please' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 9)
+const unsupportedCard = reviewHost.askedQuestions[8]?.questions?.[0]
+reviewAnswers[8].reject(new Error('ASK_CANCELLED'))
+await unsupportedFiled
+check('an unsupported declared language falls back to English',
+  unsupportedCard?.options?.map((option) => option.label).join(',') === 'Approve,Refuse',
+  { unsupported: unsupportedCard?.options?.map((option) => option.label) })
+
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [
   ...host.effects,

@@ -6,6 +6,20 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.12.0] - 2026-12-04
+
+### Fixed
+
+- **The cards the plugin puts in the conversation were written in English whatever the
+  person spoke.** The heading of a decision review, the request label, the budget line and the
+  two buttons are the plugin's own words — everything else on a card comes from the hub — and
+  they ignored the language of the conversation: an Italian chat got *"The work needed 5 light
+  decisions, taken without stopping you. Do they stand?"* above five Italian decisions. The
+  frame now follows the language: the hub declares it with `language` on `relay_plan` or
+  `relay_decision`, and when it declares nothing the plugin reads it from the request the plan
+  quotes. Two languages are shipped, `en` and `it`; anything else falls back to English rather
+  than guessing.
+
 ## [0.11.0] - 2026-12-04
 
 ### Changed

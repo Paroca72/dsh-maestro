@@ -1135,3 +1135,43 @@ not against the running application, so the theme tokens are approximated there 
 that comes only from the app shell would not appear. A step's text is free-form, so one very
 long step still scrolls inside its own box, and nothing is paginated. Whether the request is
 folded is decided by a length threshold (240 characters), not by measuring what is painted.
+
+## Amendment 14 - the card speaks the person's language (2026-12-04, version 0.12.0)
+
+**What the person saw.** A decision review card inside an Italian conversation: five Italian
+questions, five Italian choices, and above them "The work needed 5 light decisions, taken
+without stopping you. Do they stand?" with two English buttons. The data was already in their
+language; only the frame was not.
+
+**Why it drifted.** A card is two things. Its data - the quoted request, the steps, the
+question, the options - is the hub's text, written in the person's language by construction.
+Its frame - the heading, "Request:", the budget line, "Approve"/"Refuse" - is the plugin's own
+prose, written as English literals when the plugin had no language at all. The panel's
+localisation never reached it, because that dictionary lives in the Client half while the card
+is built in the Host.
+
+**Where the language comes from.** The hub declares it: `relay_plan` and `relay_decision` take
+an optional `language` tag, and a filed plan stores the resolved value, so the end-of-work
+review keeps speaking it however much later it happens. With nothing declared, the language is
+read from the request the plan quotes - the person's own words, which the hub must quote - and
+a text with no telltale word answers nothing instead of guessing. A declared language this
+plugin does not write falls back to English, which is a stated choice rather than a guess.
+
+**Why a detector at all.** Depending on the hub to remember a tag is the kind of promise that
+produces this bug again. Detection cannot be wrong about a 1600-character Italian request, and
+it answers "unknown" for "ok" rather than inventing a language; the declared tag then wins
+whenever the text is genuinely ambiguous and the hub is not.
+
+**Verification.** Host 209/209 (were 204), bundle 17/17, `npm test` green. New checks: a card
+follows the language of the request it quotes (Italian labels, Italian title, "Richiesta:"); the
+label the card shows is the one that approves it; a declared language decides the card; a
+declared language the plugin does not write falls back to English; the decisions review follows
+the plan's language. Run against the live plan #3 - filed before any of this existed and
+carrying no stored language - the detector answers `it` and the card reads "Approvi il piano #3
+e il team leader parte? (5 passi, 6 relay)".
+
+**Limit declared.** Two languages ship. The detector is a short function-word list, so a text
+that is mostly code, or one in a third language, answers nothing and the card falls back to
+English. Only the frame is localised: the questions, the options the hub writes and the reasons
+in brackets stay exactly as the hub wrote them - which is the point, because those are the
+person's own subject matter, not the plugin's prose.
