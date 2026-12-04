@@ -439,6 +439,7 @@ window.__ModuleLoader__.load({
         'relay.planReject': 'Refuse',
         'relay.planClose': 'Close the plan',
         'relay.planByChat': 'authorized by you in the conversation',
+        'relay.decisions': 'Decisions taken while you were not asked',
         'relay.planState.proposed': 'waiting for your approval',
         'relay.planState.approved': 'approved',
         'relay.planState.rejected': 'refused by you',
@@ -475,6 +476,7 @@ window.__ModuleLoader__.load({
         'relay.planReject': 'Rifiuta',
         'relay.planClose': 'Chiudi il piano',
         'relay.planByChat': 'autorizzato da te nella conversazione',
+        'relay.decisions': 'Decisioni prese senza chiederti',
         'relay.planState.proposed': 'in attesa della tua approvazione',
         'relay.planState.approved': 'approvato',
         'relay.planState.rejected': 'rifiutato da te',
@@ -973,6 +975,7 @@ window.__ModuleLoader__.load({
             hubOnly: true,
             planGate: true,
             plan: null,
+            decisions: [],
             problem: null,
             relays: [],
             busy: false,
@@ -1048,6 +1051,7 @@ window.__ModuleLoader__.load({
                   hubOnly: config.settings?.hubOnly !== false,
                   planGate: config.settings?.planGate !== false,
                   plan: plan.plan ?? null,
+                  decisions: plan.decisions ?? [],
                   problem: peers.storeProblem ?? config.storeProblem ?? plan.storeProblem ?? null,
                   relays: ledger.relays ?? [],
                   busy: false,
@@ -1154,6 +1158,9 @@ window.__ModuleLoader__.load({
           })
 
           const plan = view.plan
+          // What the hub decided on its own, newest last: a decision still waiting to be
+          // shown to the person carries a dot, so the list says what is not settled yet.
+          const decisionList = (view.decisions ?? []).slice(-8)
           const planAction = (key, label, action, primary) => h('button', {
             key,
             className: `maestro-action${primary === true ? ' is-primary' : ' is-quiet'}`,
@@ -1250,6 +1257,13 @@ window.__ModuleLoader__.load({
                 ]),
                 h('div', { key: 'planningHint', className: 'maestro-hint' }, translate('relay.planGateHint')),
                 planCard,
+                decisionList.length === 0 ? null : h('div', { key: 'decisions' }, [
+                  h('div', { key: 'title', className: 'maestro-section' }, translate('relay.decisions')),
+                  ...decisionList.map((entry) => h('div', {
+                    key: String(entry.id),
+                    className: 'maestro-ledger-text',
+                  }, `${entry.question} → ${entry.chosen}${entry.reviewedAt === null ? ' •' : ''}`)),
+                ]),
                 peers.length === 0
                   ? null
                   : h('div', { key: 'peersTitle', className: 'maestro-section' }, translate('relay.sessions')),

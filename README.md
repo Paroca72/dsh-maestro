@@ -72,6 +72,7 @@ in. The Host half gives every session of a workspace six tools:
 | `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
 | `ask_sessions` | Fans out in one call: several siblings, each with its own task, delivered in parallel, and one result carrying every answer. A session still working when the timeout expires is reported as pending and answers later as a message. |
 | `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
+| `relay_decision` | Records a decision the work needs: a light one the hub takes itself — shown to the person at the end — or a structural one, which the person is asked about before anything depends on it. |
 | `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask, and the person is asked to approve it with a review card in the conversation — reads the one in force, records an authorization given in words, or closes a plan. Until they authorize it, nothing the hub sends is delivered. |
 
 - A relay is delivered to a session that is **not open** by starting it first: the
@@ -105,6 +106,15 @@ in. The Host half gives every session of a workspace six tools:
   deployment default. The answer leg is not a delivery, so replies keep flowing both
   ways, and a refusal is recorded in the ledger as `refused`: a bypass attempt shows up
   in the panel and interrupts nobody's chat.
+- **Light decisions are taken, structural ones are asked.** `relay_decision` records a
+  decision the work needs. A light one — a switch, a default, a flag that can be flipped
+  later without changing the shape of the project — the hub takes itself with the
+  recommended option and records: nobody is interrupted, and every one of them is shown to
+  the person when the plan is closed, or on `relay_decision` action `review`, where they
+  confirm them or say what to change. A structural one — which database, which protocol, a
+  new dependency, a public interface — is asked of the person straight away, with the
+  recommendation and the alternatives, and their answer is what gets recorded. The relay
+  panel lists them all, and one the person has not seen yet is marked.
 - **Independent work runs in parallel.** Every relay tool is declared safe to run
   beside a sibling call, so when one session addresses several siblings in the same
   step the driver dispatches those calls together instead of one relay per step.

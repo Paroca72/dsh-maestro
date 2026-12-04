@@ -657,8 +657,8 @@ for (const id of peerIds) {
 }
 
 const tools = peerHost.toolsOf(peerIds[0])
-check('the six relay tools are registered in the agent scope',
-  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,ask_sessions,peer_changes,relay_plan,tell_session,workspace_peers',
+check('the seven relay tools are registered in the agent scope',
+  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,ask_sessions,peer_changes,relay_decision,relay_plan,tell_session,workspace_peers',
   tools.map((tool) => tool.name))
 // The driver of the Harness overlaps sibling calls only when the definition says
 // so; a tool that omits this is dispatched exclusively, one relay per step.
@@ -1217,8 +1217,8 @@ check('the notice names the workspace and its siblings',
   noticeForA.slice(0, 200))
 check('the notice lists a peer by title alone, with no retired role',
   noticeForA.includes('- cTrader') && !noticeForA.includes('- cTrader ('), noticeForA.slice(0, 200))
-check('the notice names all six relay tools',
-  ['workspace_peers', 'tell_session', 'ask_session', 'ask_sessions', 'peer_changes', 'relay_plan'].every((name) => noticeForA.includes(name)),
+check('the notice names all seven relay tools',
+  ['workspace_peers', 'tell_session', 'ask_session', 'ask_sessions', 'peer_changes', 'relay_plan', 'relay_decision'].every((name) => noticeForA.includes(name)),
   noticeForA.slice(0, 240))
 check('the notice states the two ways to fan out',
   noticeForA.includes('delivered in parallel') && noticeForA.includes('ask_sessions to collect every answer')
@@ -1705,6 +1705,61 @@ const dismissedCard = await thirdFiled
 check('a dismissed review authorizes nothing',
   dismissedCard.ok === true && dismissedCard.state === 'proposed'
   && (await reviewPlan())?.state === 'proposed', { card: dismissedCard.state, plan: (await reviewPlan())?.state })
+// A light decision is the hub's to take: it is recorded, nobody is interrupted, and the
+// person is shown it when the plan ends.
+const decisionTool = reviewHost.toolsOf(reviewHub).find((tool) => tool.name === 'relay_decision')
+const lightDecision = await decisionTool.execute({
+  question: 'Keep the RequireZdr switch in the interface?',
+  chosen: 'Remove it',
+  why: 'the service already enforces ZDR',
+  weight: 'light',
+}, asReviewHub)
+const reviewDecisions = async () => {
+  const answer = await reviewHost.call('GET', relayModule.PLAN_ROUTE + '?workspaceId=workspace-review')
+  return answer.body?.value?.decisions ?? []
+}
+check('a light decision is taken and recorded without stopping anyone',
+  lightDecision.ok === true && Number.isSafeInteger(lightDecision.decisionId)
+  && reviewHost.askedQuestions.length === 3
+  && (await reviewDecisions()).some((entry) => entry.chosen === 'Remove it' && entry.weight === 'light'),
+  { decision: lightDecision.decisionId, asked: reviewHost.askedQuestions.length })
+// A structural decision is not the hub's: the person is asked before anything depends on it.
+const structuralFlight = decisionTool.execute({
+  question: 'Which database for the audit log?',
+  chosen: 'SQLite',
+  why: 'simplest to ship',
+  weight: 'structural',
+  alternatives: ['Postgres', 'None'],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 4)
+const structuralQuestion = reviewHost.askedQuestions[3]?.questions?.[0]
+check('a structural decision is asked, with the recommendation and the alternatives',
+  structuralQuestion?.options?.map((option) => option.label).join(' | ') === 'SQLite (Recommended) | Postgres | None',
+  structuralQuestion)
+reviewAnswers[3].resolve({ answers: [{ id: 'relay-decision', selected: ['Postgres'] }] })
+const structuralDecision = await structuralFlight
+check('the answer recorded is the person\'s, not the recommendation',
+  structuralDecision.ok === true && structuralDecision.chosen === 'Postgres'
+  && (await reviewDecisions()).some((entry) => entry.question.startsWith('Which database') && entry.chosen === 'Postgres' && entry.source === 'person'),
+  structuralDecision)
+// Closing the plan is the end of the work: what was decided for the person is shown then.
+const closingPlan = reviewPlanTool.execute({ action: 'close' }, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 5)
+const reviewQuestionAsked = reviewHost.askedQuestions[4]?.questions?.[0]
+check('closing the plan shows the person every decision taken for them',
+  reviewQuestionAsked?.id === 'relay-decision-review'
+  && String(reviewQuestionAsked?.detail).includes('Keep the RequireZdr switch in the interface?')
+  && reviewQuestionAsked?.options?.map((option) => option.label).join(',') === 'Everything is fine,I want to change something',
+  reviewQuestionAsked)
+reviewAnswers[4].resolve({ answers: [{ id: 'relay-decision-review', selected: ['Everything is fine'] }] })
+const closedPlan = await closingPlan
+check('confirming closes those decisions',
+  closedPlan.ok === true && closedPlan.reviewed === 1
+  && (await reviewDecisions()).every((entry) => entry.reviewedAt !== null),
+  { reviewed: closedPlan.reviewed })
+const nothingOpen = await decisionTool.execute({ action: 'review' }, asReviewHub)
+check('a review with nothing open asks nothing',
+  nothingOpen.ok === true && nothingOpen.reviewed === 0 && reviewHost.askedQuestions.length === 5, nothingOpen)
 
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [

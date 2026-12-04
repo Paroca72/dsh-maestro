@@ -1056,3 +1056,40 @@ filed and nothing running.
 version has none: it is decided in the panel, or the hub files it again. The turn waits on
 the person, which is the platform's own behaviour for a review and for `ask_user_question` -
 cancelling the turn takes the card back.
+
+## Amendment 12 - the hub decides light things and the person sees them at the end (2026-12-04, version 0.10.0)
+
+**What the person asked for.** "Se ci sono domande facili a cui il Team leader puo'
+rispondere da solo che non fermi il processo. Fa quelle consigliate, si scrive da qualche
+parte quali erano le domande e cosa ha scelto ed alla fine del processo le mostra all'utente
+che decidera' se cambiarle o no. Naturalmente solo per questioni leggere come quelle
+elencate nell'immagine allegata. Se sono decisioni importanti (tipo di struttura come
+scegliere che tipo di DB usare) o che comunque che cambiano la struttura del progetto allora
+si deve chiedere all'utente." The example: a `RequireZdr` switch that no longer decides
+anything, and an `:online` web-search path that is implemented and never enabled - three
+options each, one of them marked *consigliata*.
+
+**The mechanism.** A new tool, `relay_decision`, carries a declared weight, because the
+plugin cannot judge a decision's meaning but it can act on the caller's own classification:
+`light` is recorded and taken (no card, no interruption); `structural` asks the person
+immediately, in the hub's conversation, with the recommendation marked "(Recommended)" and
+the alternatives offered, and records *their* answer. A decision the person answered is
+stored already reviewed - there is nothing to show them later - while a light one keeps
+`reviewedAt: null` until it has been shown. The decisions live in the workspace record
+(`decisions`, bounded to 200), are listed in the relay panel with a dot while unsettled, and
+are shown as a review card when the plan is closed or on `relay_decision` action `review`:
+confirming closes them, anything else leaves them open and hands the person's words back to
+the hub. The refusal for a spent plan now points at that moment, so the summary happens
+where the work ends.
+
+**Verification.** Host 204/204 (were 198), bundle 14/14, `npm test` green. New checks: a
+light decision is recorded without asking anybody; a structural one is asked with
+"(Recommended)" and the alternatives, and the answer recorded is the person's, not the
+recommendation; closing the plan shows the one still open and confirming closes it; a review
+with nothing open asks nothing. The tool count in both checks moved to seven.
+
+**Limit declared.** The weight is the caller's declaration: a hub that marks a structural
+decision as light is not stopped mechanically. What stops it is the end-of-work card and the
+panel list - the person sees every light decision and can change it - and the tool
+description states the boundary with the examples the person gave. Judging the decision
+itself would need a model, and that is not this plugin's job.

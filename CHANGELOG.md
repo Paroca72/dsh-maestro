@@ -6,6 +6,22 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.10.0] - 2026-12-04
+
+### Added
+
+- **Light decisions are the hub's to take, and the person sees them all at the end.**
+  `relay_decision` records a decision the work needs. A light one — a switch, a default, a
+  flag the person can flip later without changing the shape of the project — the hub takes
+  itself with the recommended option and gets on with the work, interrupting nobody, and
+  every one of them is listed in the relay panel and shown to the person when the plan is
+  closed or on `relay_decision` action `review`, where they confirm them or say what to
+  change. A structural one — which database, which protocol, a new dependency, a public
+  interface, anything that changes the shape of the project — is asked of the person right
+  away, with the recommendation and the alternatives, and what gets recorded is their
+  answer. A decision the person answered themselves is already settled and is not shown
+  back to them; one they have not seen is marked in the panel.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added

@@ -158,9 +158,9 @@ await ok('the relay fan-out is declared concurrency-safe', () => {
   if (!relay.includes('isConcurrencySafe: () => true')) {
     throw new Error('lib/relay.js never declares its tools safe to run beside a sibling call')
   }
-  const names = [...relay.matchAll(/^  (peers|tell|ask|askMany|changes|plan): '/gm)].map((match) => match[1])
-  if (names.join(',') !== 'peers,tell,ask,askMany,changes,plan') {
-    throw new Error('TOOLS no longer declares the six relay tools in order: ' + names.join(','))
+  const names = [...relay.matchAll(/^  (peers|tell|ask|askMany|changes|plan|decision): '/gm)].map((match) => match[1])
+  if (names.join(',') !== 'peers,tell,ask,askMany,changes,plan,decision') {
+    throw new Error('TOOLS no longer declares the seven relay tools in order: ' + names.join(','))
   }
   const definitions = (relay.match(/^      name: TOOLS\./gm) ?? []).length
   if (definitions !== names.length) {
