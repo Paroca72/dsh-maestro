@@ -4,6 +4,25 @@ Rules for anyone, person or agent, changing this repository. DeepSeek Harness
 loads this file automatically as project instructions, so it applies to every
 session opened in this folder.
 
+## Language
+
+Two languages, and they do not mix.
+
+- **With the person: Italian.** They write Italian, and an answer in another language
+  reads as evasion.
+- **Everything else: English.** Commit subjects and bodies, tag names and their
+  annotation text, code, identifiers, comments and doc comments, `CHANGELOG.md`,
+  `README.md`, `docs/**` (`docs/aegis/**` included), the bundle's `en` locale, the
+  GitHub description of the repository, and every word that leaves this machine: a
+  pull request, an issue comment, a release note, a storefront entry.
+
+A translated locale block is not prose: `locale/it.json` and the `it` block in
+`client.js` are the product's own localisation, and they are meant to be Italian.
+
+The reason is not style. This repository is public, so a commit message, a design note
+or a test name is read by people who do not read Italian — and a history that switches
+language halfway reads as a private project that leaked.
+
 ## Versioning is part of the change
 
 `package.json` → `version` is the **single source of truth**. No other file in
