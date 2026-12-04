@@ -6,6 +6,15 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.7.1] - 2026-12-04
+
+### Fixed
+
+- The `relay_plan` description still told the model that only the relay panel approves a
+  plan, which is what made it answer "your approval has not reached the channel" to a
+  person who had just authorized the work in the conversation. It now names all four
+  actions and both ways the person authorizes.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
