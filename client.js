@@ -194,6 +194,17 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
   font: inherit; font-size: 12px;
 }
+/* A labelled choice inside one of the window's sections: the label on its own line, the
+   control under it at the width of the column. */
+.maestro-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.maestro-field-label { color: var(--dsw-alias-label-primary); font-size: 12px; }
+.maestro-select {
+  box-sizing: border-box; width: 100%; padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 12px;
+}
+.maestro-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .maestro-working { color: var(--dsw-alias-state-success-primary); font-size: 11px; white-space: nowrap; }
 .maestro-error { margin-top: 8px; color: var(--dsw-alias-state-error-primary); font-size: 12px; }
 .maestro-limit { margin-top: 6px; color: var(--dsw-alias-label-secondary); font-size: 11px; }
@@ -531,6 +542,11 @@ window.__ModuleLoader__.load({
         'relay.hubOnlyHint': 'Off, and two sessions may address each other directly.',
         'relay.planGate': 'The team leader must have your approval before it asks anything',
         'relay.planGateHint': 'On, it files a plan here and nothing is relayed until you approve it.',
+        'relay.obedience': 'What the sessions may do on their own',
+        'relay.obedience.strict': 'Only what the hub asks',
+        'relay.obedience.balanced': 'They ask the hub, and decide the small things',
+        'relay.obedience.free': 'They decide for themselves',
+        'relay.obedienceHint': 'On the first, a session that is not the hub cannot start work of its own: it answers, and anything else goes back to the hub in its reply. The other two loosen that.',
         'relay.plan': 'Plan',
         'relay.planNone': 'No plan in this workspace.',
         'relay.planRequest': 'What you asked',
@@ -578,6 +594,11 @@ window.__ModuleLoader__.load({
         'relay.hubOnlyHint': 'Spento, due sessioni possono parlarsi direttamente.',
         'relay.planGate': 'Il team leader deve farti approvare prima di chiedere qualcosa',
         'relay.planGateHint': 'Acceso: prepara qui il piano, e finché non lo approvi non manda nulla.',
+        'relay.obedience': 'Cosa possono fare le sessioni da sole',
+        'relay.obedience.strict': 'Solo quello che chiede l\'hub',
+        'relay.obedience.balanced': 'Chiedono all\'hub, e decidono le cose piccole',
+        'relay.obedience.free': 'Decidono da sole',
+        'relay.obedienceHint': 'Sul primo livello una sessione che non è l\'hub non può iniziare lavoro per conto suo: risponde, e il resto torna all\'hub nella sua risposta. Gli altri due livelli allentano questo vincolo.',
         'relay.plan': 'Piano',
         'relay.planNone': 'Nessun piano in questo workspace.',
         'relay.planRequest': 'Cosa hai chiesto',
@@ -1094,6 +1115,9 @@ window.__ModuleLoader__.load({
             hub: null,
             hubOnly: true,
             planGate: true,
+            // How far a sibling may go on its own: the workspace's own level, else the
+            // deployment default, which is the strict one.
+            obedience: 'strict',
             plan: null,
             decisions: [],
             problem: null,
@@ -1176,6 +1200,7 @@ window.__ModuleLoader__.load({
                   hub: config.hub ?? null,
                   hubOnly: config.settings?.hubOnly !== false,
                   planGate: config.settings?.planGate !== false,
+                  obedience: config.settings?.obedience ?? 'strict',
                   plan: plan.plan ?? null,
                   decisions: plan.decisions ?? [],
                   problem: peers.storeProblem ?? config.storeProblem ?? plan.storeProblem ?? null,
@@ -1200,7 +1225,7 @@ window.__ModuleLoader__.load({
                 workspaceId,
                 hub: view.hub ?? null,
                 // The workspace's own switches: the deployment defaults are the row config.
-                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true },
+                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true, obedience: view.obedience },
               })
               // The write is the whole point of the window, so there is nothing left
               // to do in it: it closes, and reopening reads what was stored.
@@ -1439,6 +1464,20 @@ window.__ModuleLoader__.load({
                     translate('relay.planGate'),
                   ]),
                   h('div', { key: 'planningHint', className: 'maestro-hint' }, translate('relay.planGateHint')),
+                  h('label', { key: 'initiative', className: 'maestro-field' }, [
+                    h('span', { key: 'label', className: 'maestro-field-label' }, translate('relay.obedience')),
+                    h('select', {
+                      key: 'select',
+                      className: 'maestro-select',
+                      value: view.obedience,
+                      onChange: (event) => setView((current) => ({ ...current, obedience: event.target.value })),
+                    }, [
+                      h('option', { key: 'strict', value: 'strict' }, translate('relay.obedience.strict')),
+                      h('option', { key: 'balanced', value: 'balanced' }, translate('relay.obedience.balanced')),
+                      h('option', { key: 'free', value: 'free' }, translate('relay.obedience.free')),
+                    ]),
+                  ]),
+                  h('div', { key: 'initiativeHint', className: 'maestro-hint' }, translate('relay.obedienceHint')),
                   h('div', { key: 'saveHint', className: 'maestro-hint' }, translate('relay.saveHint')),
                 ])
                 : h('div', { key: 'panel-plan', className: 'maestro-relay-pane' }, [

@@ -1175,3 +1175,49 @@ that is mostly code, or one in a third language, answers nothing and the card fa
 English. Only the frame is localised: the questions, the options the hub writes and the reasons
 in brackets stay exactly as the hub wrote them - which is the point, because those are the
 person's own subject matter, not the plugin's prose.
+
+## Amendment 15 - how much initiative a sibling has (2026-12-04, version 0.13.0)
+
+**What the person asked for.** "Il team leader ora comanda le sessioni molto meglio ma ancora
+qualche volta le sessioni prendono iniziative per conto loro. Dovremmo mettere una combo nei
+settings dove l'utente puo' scegliere il livello con cui le sessioni devono rispettare i
+comandi del team leader e non prendere decisioni da sole. Come default metti il massimo."
+
+**What a plugin can do about a model's initiative.** Two things, and it matters which one is
+which. It owns the **prompt**: the notice the session reads before it acts, which is where a
+model decides what to do. And it owns the **tools**: what the relay refuses to carry, which is
+the only part that holds when the prompt is skimmed. It cannot see a sibling's steps, stop its
+turn, or audit whether it wandered inside its own work. So the level is both halves, and the
+record says which half does what rather than claiming the whole.
+
+**The levels.** `strict`, the default: a session that is not the hub may not start a relay of
+its own (`obey-hub`), file a plan or record a decision (`obey-hub-plan`). Nothing is lost by
+that, because the answer leg already carries whatever a member needs to say: a doubt, a
+blocker or a choice travels back to the hub in its closing message. `balanced` is the mesh as
+it was before the levels existed - a member may address the hub and take the light decisions of
+its own work. `free` lets a sibling start work of its own. The choice is per workspace in the
+*Settings* tab, with `relayObedience` as the deployment default, and the panel route is the
+only writer, as with every other setting.
+
+**Why the prompt carries the same level, twice.** The strict notice says two things the level
+means: do exactly what was asked, and stop rather than choose. It also stops inviting decisions
+it would then refuse - the paragraph about `relay_decision` is rewritten for a member at the
+strict level, because one notice that says "take the light decisions yourself" next to a tool
+that answers `obey-hub-plan` is worse than either half alone.
+
+**Verification.** Host 216/216 (were 209), bundle 18/18, `npm test` green. New checks: at the
+strict level a member starts nothing, not even a report, and a looser level lets it report to
+the hub; a member neither plans nor decides while the hub still does; the strict sentence is in
+the member's own prompt, and a change of level reaches that prompt; an unknown level is refused
+by the route with `400`; the row config defaults to `strict` and rejects anything else; the
+panel offers the three levels and saves the one chosen.
+
+**Fixture note.** Most host fixtures now run at `balanced`, through the same helper that
+already forced the plan gate off: they exercise the mesh and its guards, and a closed mesh
+would prove the level instead. The strict default has its own block.
+
+**Limit declared.** The prompt is guidance: a sibling can still spend its own turn badly, and
+the plugin will not see it. What the level guarantees is narrower and worth stating plainly: a
+member's own relay, plan and decision are refused, so an initiative cannot become work of
+another session or a decision recorded as taken. Everything else about obedience is a
+sentence in a prompt, and must be read as one.

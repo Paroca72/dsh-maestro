@@ -53,6 +53,13 @@ const DEFAULT_CONFIG = {
    * lets the hub relay without asking first.
    */
   relayPlanGate: true,
+  /**
+   * How far a sibling session may go on its own initiative. `strict` (the default) means
+   * a member does what the hub asked and nothing else; `balanced` lets it ask the hub
+   * questions and take the light decisions of its own work; `free` lets it start work of
+   * its own. The relay panel overrides it for one workspace.
+   */
+  relayObedience: 'strict',
 }
 
 /**
@@ -112,6 +119,12 @@ function normalizeConfig(value) {
   if (raw.relayPlanGate !== undefined && raw.relayPlanGate !== null) {
     if (typeof raw.relayPlanGate !== 'boolean') throw new Error('relayPlanGate must be a boolean')
     config.relayPlanGate = raw.relayPlanGate
+  }
+  if (raw.relayObedience !== undefined && raw.relayObedience !== null) {
+    if (!['strict', 'balanced', 'free'].includes(raw.relayObedience)) {
+      throw new Error('relayObedience must be strict, balanced or free')
+    }
+    config.relayObedience = raw.relayObedience
   }
   return config
 }

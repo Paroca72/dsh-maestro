@@ -34,7 +34,10 @@ function configFor(name, storePath, extra = {}) {
   // Fixtures are focused: the plan gate has its own block below and its own switch, and
   // a fixture that exercises routing and planning at once proves neither. The plugin's
   // own default — the gate is on — is what that block runs on.
-  return { relayPlanGate: false, storePath, relayStorePath: path.join(root, name + '-relay.json'), ...extra }
+  // The initiative level is the same story: most fixtures exercise the mesh itself, and a
+  // closed mesh would prove the level rather than the routing. The strict default has its
+  // own block; these run at the level the mesh had before the levels existed.
+  return { relayPlanGate: false, relayObedience: 'balanced', storePath, relayStorePath: path.join(root, name + '-relay.json'), ...extra }
 }
 
 /** The installation's own ledger, which no test host may ever write. */
@@ -1487,12 +1490,24 @@ await new Promise((resolve) => setTimeout(resolve, 150))
 check('the refusal is recorded for the panel, and nobody was woken',
   (await planLedger()).some((entry) => entry.state === 'refused' && entry.reason === 'plan-required'),
   (await planLedger()).map((entry) => [entry.state, entry.reason]))
-// A member may still talk to the hub with no plan in force: that is how work reaches
-// the person, and it is the hub that files the plan.
-const memberReport = await planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
-  .execute({ peer: planHub, task: 'I report it' }, { agent: { id: planReporter } })
-check('a member may still report to the hub while no plan is in force',
-  memberReport.ok === true && planHost.inboxOf(planHub).length === 1, memberReport)
+// The default level is the strict one: a member answers and reports in its closing message,
+// and starts nothing by itself — not even a report of its own.
+const reporterTell = planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
+const strictReport = await reporterTell.execute({ peer: planHub, task: 'I report it' }, { agent: { id: planReporter } })
+check('at the strict level a member starts nothing of its own, not even a report',
+  strictReport.ok === false && strictReport.error === 'obey-hub'
+  && String(strictReport.hint).includes('closing message')
+  && planHost.inboxOf(planHub).length === 0, strictReport)
+// The person can loosen it for this workspace from the panel, and the next call shows the
+// level was the only thing that changed.
+const loosened = await planHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: planHub, settings: { obedience: 'balanced' },
+})
+const memberReport = await reporterTell.execute({ peer: planHub, task: 'I report it' }, { agent: { id: planReporter } })
+check('a looser level lets a member report to the hub while no plan is in force',
+  loosened.status === 200 && loosened.body?.value?.settings?.obedience === 'balanced'
+  && memberReport.ok === true && planHost.inboxOf(planHub).length === 1,
+  { settings: loosened.body?.value?.settings, relay: memberReport.error ?? memberReport.relayId })
 // The hub reads it, which closes that relay and frees its slot for the plan below.
 await planTurns(planHub, 60, 1, 'read')
 await new Promise((resolve) => setTimeout(resolve, 150))
@@ -1827,6 +1842,74 @@ await unsupportedFiled
 check('an unsupported declared language falls back to English',
   unsupportedCard?.options?.map((option) => option.label).join(',') === 'Approve,Refuse',
   { unsupported: unsupportedCard?.options?.map((option) => option.label) })
+
+// ------------------------------------------------------------- initiative, by level
+// The person chooses how much a sibling may decide on its own. The default is the strict
+// level: a member does what the hub asked, answers in its closing message, and starts
+// nothing. The prompt says so, and the tools refuse the two things a prompt alone cannot.
+const levelIds = [0, 1].map((n) => `session-7b3d00${n}-0000-0000-0000-000000000000`)
+const levelWorkspace = { id: 'workspace-level', title: 'Level', path: root, sessionIds: levelIds }
+const levelStore = path.join(root, 'level-store')
+const levelHost = makeHost(levelStore, 'workspace-write', { workspaces: [levelWorkspace] })
+plugin.apply(levelHost.ctx, {
+  storePath: path.join(root, 'level-directories.json'),
+  relayStorePath: path.join(root, 'level-relay.json'),
+})
+for (const id of levelIds) {
+  levelHost.sessions.set(id, sessionOf(id))
+  levelHost.addAgent(id)
+  await levelHost.emit('agent/created', { agent: levelHost.agents.get(id), source: 'startup' })
+}
+const levelHub = levelIds[levelIds.length - 1]
+const levelMember = levelIds[0]
+const asLevelMember = { agent: { id: levelMember } }
+const asLevelHub = { agent: { id: levelHub } }
+const levelTools = (id) => levelHost.toolsOf(id)
+const memberTell = levelTools(levelMember).find((tool) => tool.name === 'tell_session')
+const memberPlan = levelTools(levelMember).find((tool) => tool.name === 'relay_plan')
+const memberDecision = levelTools(levelMember).find((tool) => tool.name === 'relay_decision')
+const hubDecision = levelTools(levelHub).find((tool) => tool.name === 'relay_decision')
+const memberOwnRelay = await memberTell.execute({ peer: levelHub, task: 'a question of my own' }, asLevelMember)
+check('the default level is the strict one: a member starts nothing',
+  memberOwnRelay.ok === false && memberOwnRelay.error === 'obey-hub', memberOwnRelay)
+const memberFiled = await memberPlan.execute({
+  request: 'a request of my own',
+  steps: [{ peer: levelHub, ask: 'something' }],
+}, asLevelMember)
+const memberDecided = await memberDecision.execute({
+  question: 'a choice of my own',
+  chosen: 'mine',
+  weight: 'light',
+}, asLevelMember)
+check('at the strict level a member neither plans nor decides',
+  memberFiled.ok === false && memberFiled.error === 'obey-hub-plan'
+  && memberDecided.ok === false && memberDecided.error === 'obey-hub-plan',
+  { plan: memberFiled.error, decision: memberDecided.error })
+const hubDecided = await hubDecision.execute({
+  question: 'Which store for the audit log?',
+  chosen: 'the existing one',
+  weight: 'light',
+}, asLevelHub)
+check('the hub is untouched by the level: it still decides the light things',
+  hubDecided.ok === true, hubDecided)
+// The prompt is where the level is actually felt, so it has to say it.
+const levelNotice = () => peerNotices(levelHost).filter((entry) => entry.id === levelMember).pop()?.contribution?.text() ?? ''
+check('the strict level is stated in the member\'s own prompt',
+  levelNotice().includes('Follow the hub and take no initiative of your own'),
+  levelNotice().slice(-260))
+const badLevel = await levelHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: levelHub, settings: { obedience: 'sometimes' },
+})
+check('a level the plugin cannot act on is refused, not stored',
+  badLevel.status === 400, { status: badLevel.status, body: badLevel.body })
+const freeLevel = await levelHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: levelHub, settings: { obedience: 'free' },
+})
+await waitFor(() => levelNotice().includes('You may start work of your own'))
+check('the level reaches the prompt when the person changes it',
+  freeLevel.status === 200 && freeLevel.body?.value?.settings?.obedience === 'free'
+  && levelNotice().includes('You may start work of your own'),
+  { settings: freeLevel.body?.value?.settings, notice: levelNotice().slice(-260) })
 
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [

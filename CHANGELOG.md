@@ -6,6 +6,21 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.13.0] - 2026-12-04
+
+### Added
+
+- **A level that says how much a session may decide on its own.** The panel's *Settings*
+  carries the choice, per workspace: *Only what the hub asks* — the default — *They ask the
+  hub, and decide the small things*, *They decide for themselves*. At the first level a
+  session that is not the hub cannot start a relay of its own (`obey-hub`), file a plan or
+  record a decision (`obey-hub-plan`): it answers, and anything else travels back to the hub
+  inside that reply, which the relay already delivers — so a doubt, a blocker or a choice
+  still arrives, it just does not become work of the sibling's own. The level is also what
+  the session's prompt says, which is where a model decides what to do before doing it; the
+  two ends of it are enforced by the tools. `relayObedience` sets the deployment default, and
+  the panel overrides it for one workspace.
+
 ## [0.12.0] - 2026-12-04
 
 ### Fixed

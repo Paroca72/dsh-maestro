@@ -286,6 +286,16 @@ await ok('the cards the plugin writes follow the conversation language', () => {
   }
 })
 
+await ok('the panel offers the initiative level as a choice', () => {
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  // A combo, not a switch: the levels are three, and the person picks one of them.
+  if (!client.includes("className: 'maestro-select'")) throw new Error('the panel has no level control')
+  for (const level of ['relay.obedience.strict', 'relay.obedience.balanced', 'relay.obedience.free']) {
+    if (!client.includes(level)) throw new Error('the panel does not offer ' + level)
+  }
+  if (!client.includes('obedience: view.obedience')) throw new Error('the level is never saved')
+})
+
 await ok('icon.svg', () => {
   const file = path.join(root, 'icon.svg')
   const svg = fs.readFileSync(file, 'utf8')
@@ -350,7 +360,7 @@ await ok('index.js loads and validates its Config', async () => {
     throw new Error('valid config rejected: ' + JSON.stringify(good))
   }
   if (good.value.storePath !== null) throw new Error('storePath default lost')
-  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }]) {
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }, { relayObedience: 'sometimes' }]) {
     if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
   }
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
@@ -365,6 +375,14 @@ await ok('index.js loads and validates its Config', async () => {
   if (standard.validate(undefined).value?.relayPlanGate !== true) throw new Error('the planning gate is off by default')
   if (standard.validate({ relayPlanGate: false }).value?.relayPlanGate !== false) {
     throw new Error('a workspace that turns the gate off was rejected')
+  }
+  // The default level is the strict one: the person asked for the most, and the least
+  // initiative is what a workspace gets when nobody configured anything.
+  if (standard.validate(undefined).value?.relayObedience !== 'strict') {
+    throw new Error('the initiative level does not default to the strict one')
+  }
+  if (standard.validate({ relayObedience: 'free' }).value?.relayObedience !== 'free') {
+    throw new Error('a workspace that loosens the level was rejected')
   }
 })
 

@@ -158,6 +158,15 @@ in. The Host half gives every session of a workspace six tools:
   in the row config turns it off for a deployment. The model's tool can file a plan, read
   it, record an authorization the person gave it in words, and close one; it can never
   refuse a plan on the person's behalf — that stays on the panel route.
+- **A sibling takes no initiative of its own, unless the person says so.** The *Settings*
+  tab carries the level, per workspace: *Only what the hub asks* (the default), *They ask the
+  hub, and decide the small things*, *They decide for themselves*. At the first, a session
+  that is not the hub may not start a relay (`obey-hub`), file a plan or record a decision
+  (`obey-hub-plan`): its closing message is the answer, and the relay already delivers that
+  to the hub, so a doubt, a blocker or a choice still arrives — it just does not become work
+  of the sibling's own. The level is also what the session's prompt says, which is where a
+  model decides what to do before it does it; the tools enforce the two ends of it, and
+  `relayObedience` sets the deployment default.
 
 ### Limits of the relay
 
@@ -212,6 +221,8 @@ the directory list unreadable:
 - at most 200 relays per workspace are retained; older ones are dropped on write.
 - a relay the routing rule refused is recorded with state `refused` and the reason
   `not-through-hub`: it delivered nothing and has no answer, it is there for the panel.
+  A relay a member started at the strict level is recorded the same way, with the reason
+  `obey-hub`.
 
 A file that is not valid JSON, carries another version, or has a structurally
 wrong `sessions` value makes the list **read-only** and reports the reason in the
@@ -233,6 +244,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
 | `relayHubOnly` | `true` | Deployment default for the per-workspace routing switch: with it closed, a relay between two sessions that are neither is refused. The relay panel overrides it for one workspace. |
 | `relayPlanGate` | `true` | Deployment default for the per-workspace planning switch: on, the hub files a plan with `relay_plan` and nothing is relayed until the person authorizes it — in the conversation, or from the panel. The panel overrides the switch for one workspace. |
+| `relayObedience` | `strict` | Deployment default for the per-workspace level of initiative: `strict` — a member answers and reports, and its own relays, plans and decisions are refused; `balanced` — it may address the hub and take the light decisions of its own work; `free` — it may start work of its own. The panel overrides the level for one workspace. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -285,7 +297,9 @@ server to the authenticated page:
   touches only the keys it names, so switching the routing cannot drop a limit set
   earlier. `"hubOnly": false` opens that workspace's routing, `true` closes it, and
   `null` clears the workspace's own value so the deployment default applies again.
-  `"planGate"` works the same way for the planning gate.
+  `"planGate"` works the same way for the planning gate, and `"obedience"` for the level of
+  initiative — one of `strict`, `balanced` or `free`, or `null` to use the deployment
+  default. A level the plugin does not know is refused with `400` instead of being stored.
 - `GET /maestro/relay/plan?sessionId=<id>` → the plan in force in that workspace, with
   its state, the request it answers, its steps and how much of the budget each has
   spent, next to the workspace's `planGate` and the per-step allowance.
