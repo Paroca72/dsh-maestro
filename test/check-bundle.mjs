@@ -243,6 +243,20 @@ await ok('the relay window keeps its sections apart', () => {
   const fixedPanel = (client.match(/className: 'maestro-panel'/g) ?? []).length
   if (fixedPanel !== 1) throw new Error('the fixed panel class is claimed ' + fixedPanel + ' times, expected 1')
   if (!client.includes("className: 'maestro-relay-pane'")) throw new Error('the relay window has no section container of its own')
+  // The order of the sections is the person's, and it is the order they open in.
+  const tabsAt = client.indexOf('const TABS = [')
+  const order = [...client.slice(tabsAt, client.indexOf(']', tabsAt)).matchAll(/id: '([a-z]+)'/g)].map((match) => match[1])
+  if (order.join(',') !== 'sessions,settings,plan,relays') {
+    throw new Error('the sections are in another order: ' + order.join(','))
+  }
+  if (!client.includes("const [tab, setTab] = React.useState('sessions')")) {
+    throw new Error('the window does not open on its first section')
+  }
+  // The context menu names the plugin, not what it does: the entry is one word.
+  const menuLabels = [...client.matchAll(/'relay\.menu': '([^']*)'/g)].map((match) => match[1])
+  if (menuLabels.length !== 2 || menuLabels.some((label) => label !== 'Maestro')) {
+    throw new Error('the context-menu label is not the plugin name: ' + JSON.stringify(menuLabels))
+  }
   // The plan is a decision first and a document second: the request folds, and a
   // step is a row that opens instead of a paragraph handed to the person.
   if (!client.includes('maestro-request-text')) throw new Error('the plan request is no longer folded')

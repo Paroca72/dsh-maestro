@@ -520,7 +520,7 @@ window.__ModuleLoader__.load({
     /** Strings of the relay panel, registered under the same namespace. */
     const RELAY_DICTS = {
       en: {
-        'relay.menu': 'Maestro: relay between sessions…',
+        'relay.menu': 'Maestro',
         'relay.title': 'Relay between sessions',
         'relay.subtitle': 'Choose the session the others coordinate through.',
         'relay.sessions': 'Sessions of this workspace',
@@ -572,7 +572,7 @@ window.__ModuleLoader__.load({
         'relay.planState.closed': 'closed',
       },
       it: {
-        'relay.menu': 'Maestro: relay tra sessioni…',
+        'relay.menu': 'Maestro',
         'relay.title': 'Relay tra sessioni',
         'relay.subtitle': 'Scegli la sessione attraverso cui le altre si coordinano.',
         'relay.sessions': 'Sessioni di questo workspace',
@@ -1127,7 +1127,7 @@ window.__ModuleLoader__.load({
           })
           // Which section is open, and whether the request is unfolded: both belong to
           // the window, not to the store, and both go back to their start on reopening.
-          const [tab, setTab] = React.useState('plan')
+          const [tab, setTab] = React.useState('sessions')
           const [requestOpen, setRequestOpen] = React.useState(false)
 
           const dialog = React.useRef(null)
@@ -1181,7 +1181,7 @@ window.__ModuleLoader__.load({
           React.useEffect(() => {
             if (workspaceId === null) return undefined
             let cancelled = false
-            setTab('plan')
+            setTab('sessions')
             setRequestOpen(false)
             setView((current) => ({ ...current, status: 'loading', error: null }))
             void (async () => {
@@ -1423,11 +1423,14 @@ window.__ModuleLoader__.load({
           // Four sections, one at a time: deciding on the plan, choosing the hub,
           // reading the traffic, and the switches that govern the workspace. The panel
           // used to stack all four in one scroll, which is what made it unreadable.
+          // The order is the person's: the sessions they coordinate first, then the switches
+          // that govern them, then what needs deciding, then the traffic. The window opens on
+          // the first, and a dot carries the attention to the plan when it needs them.
           const TABS = [
-            { id: 'plan', label: translate('relay.plan'), dot: (plan !== null && plan !== undefined && plan.state === 'proposed') || takenAlone > 0 },
             { id: 'sessions', label: translate('relay.tab.sessions'), dot: false },
-            { id: 'relays', label: translate('relay.tab.relays'), dot: false },
             { id: 'settings', label: translate('relay.tab.settings'), dot: false },
+            { id: 'plan', label: translate('relay.plan'), dot: (plan !== null && plan !== undefined && plan.state === 'proposed') || takenAlone > 0 },
+            { id: 'relays', label: translate('relay.tab.relays'), dot: false },
           ]
           const tabPanel = tab === 'sessions'
             ? h('div', { key: 'panel-sessions', className: 'maestro-relay-pane' }, [

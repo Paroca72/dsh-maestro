@@ -6,6 +6,16 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.13.1] - 2026-12-04
+
+### Changed
+
+- **The sections are in the order the person asked for**: *Sessions*, *Settings*, *Plan*,
+  *Relays*, and the window opens on the first one. A dot on *Plan* still carries the attention
+  there when a plan waits for approval or decisions wait to be seen.
+- **The context-menu entry is the plugin's name alone**: *Maestro*, not *Maestro: relay between
+  sessions…*. The menu labels what it opens, and the window says what it is.
+
 ## [0.13.0] - 2026-12-04
 
 ### Added
