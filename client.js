@@ -438,6 +438,7 @@ window.__ModuleLoader__.load({
         'relay.planApprove': 'Approve',
         'relay.planReject': 'Refuse',
         'relay.planClose': 'Close the plan',
+        'relay.planByChat': 'authorized by you in the conversation',
         'relay.planState.proposed': 'waiting for your approval',
         'relay.planState.approved': 'approved',
         'relay.planState.rejected': 'refused by you',
@@ -473,6 +474,7 @@ window.__ModuleLoader__.load({
         'relay.planApprove': 'Approva',
         'relay.planReject': 'Rifiuta',
         'relay.planClose': 'Chiudi il piano',
+        'relay.planByChat': 'autorizzato da te nella conversazione',
         'relay.planState.proposed': 'in attesa della tua approvazione',
         'relay.planState.approved': 'approvato',
         'relay.planState.rejected': 'rifiutato da te',
@@ -1175,6 +1177,9 @@ window.__ModuleLoader__.load({
               }, `${step.n}. ${step.peer} — ${step.ask}`))),
               h('div', { key: 'budget', className: 'maestro-hint' },
                 `${plan.used}/${plan.budget} ${translate('relay.planBudget')}`),
+              plan.decidedBy === 'chat'
+                ? h('div', { key: 'decided', className: 'maestro-hint' }, translate('relay.planByChat'))
+                : null,
               h('div', { key: 'actions', className: 'maestro-plan-actions' }, [
                 plan.state === 'proposed' ? planAction('approve', 'relay.planApprove', 'approve', true) : null,
                 plan.state === 'proposed' ? planAction('reject', 'relay.planReject', 'reject', false) : null,

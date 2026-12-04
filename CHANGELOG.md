@@ -6,6 +6,30 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- **The person can authorize the plan by talking to the hub.** `relay_plan` gains the
+  actions `approve` and `close`: the hub files the plan, asks the person in the
+  conversation, and records their go-ahead. The plugin accepts that record only when a
+  message from the person really arrived after the plan was filed — which a relay never
+  can, since its source says an agent wrote it. The panel keeps its own three decisions,
+  the card says when the authorization came from the conversation, and the tool still
+  cannot refuse a plan on the person's behalf: only the panel does that.
+
+### Changed
+
+- **An approved plan is no longer revoked by the next thing the person says.** It is
+  bounded by its own steps and budget, the person can close it, and a hub whose work has
+  changed files a new plan, which needs a fresh authorization. Revoking it on any later
+  message took back the approval the person had just given: a real workspace collected
+  three plans — one of them re-filed to carry a note the person had added — and ran none
+  of them, because every re-filing reset an approval that had to come from the panel
+  while the person was authorizing it in chat.
+- A refusal loses the `plan-stale` reason and gains `plan-no-answer` (there is nothing to
+  record: the person has not spoken since the plan was filed) and `plan-missing`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

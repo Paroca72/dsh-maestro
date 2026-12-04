@@ -72,7 +72,7 @@ in. The Host half gives every session of a workspace six tools:
 | `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
 | `ask_sessions` | Fans out in one call: several siblings, each with its own task, delivered in parallel, and one result carrying every answer. A session still working when the timeout expires is reported as pending and answers later as a message. |
 | `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
-| `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask — or reads the one in force. The person approves or refuses it in the relay panel; until they do, nothing the hub sends is delivered. |
+| `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask — reads the one in force, records the authorization the person gave in the conversation, or closes a plan. Until they authorize it, nothing the hub sends is delivered. |
 
 - A relay is delivered to a session that is **not open** by starting it first: the
   Harness session controller resolves *or resumes* the target, and the answer reports
@@ -113,19 +113,24 @@ in. The Host half gives every session of a workspace six tools:
   `ask_session` once per sibling), or report each answer as it arrives
   (`tell_session`, once per sibling).
 - **Work needs a plan the person approved.** The hub files it with `relay_plan`, quoted
-  from the person's own request, with one step per session it means to ask; the plan
-  appears in the relay panel, where the person approves it, refuses it, or closes the
-  plan in force. Until then every relay the hub sends is refused, and the refusal says
-  so instead of interrupting anyone. Once approved, each relay names the step it serves
+  from the person's own request, with one step per session it means to ask, and asks them
+  in the conversation. The person authorizes it either way: by telling the hub to go
+  ahead — the hub records that with `relay_plan` action `approve`, and the plugin accepts
+  it only when a message from the person really arrived after the plan was filed, which a
+  relay never can — or by clicking *Approve* in the relay panel, which also refuses and
+  closes. Until then every relay the hub sends is refused, and the refusal says so
+  instead of interrupting anyone. Once approved, each relay names the step it serves
   (`step: <n>`), **a step is worth two relays**, and the plan as many as its steps
   allow; a relay outside the plan, or a step already spent, is refused and recorded.
   The budget is shared with the members' own relays, so a spent plan stops the whole
-  workspace and the coordinator has to come back to the person. A new message from the
-  person closes the plan in force: it answered the previous request, and the next one
-  needs its own. The switch is per workspace, in the panel ("The team leader must have
-  your approval before it asks anything"), on by default, and `relayPlanGate: false`
-  in the row config turns it off for a deployment. The model's tool can file a plan and
-  read it — it can never approve one: the panel route is the only writer.
+  workspace and the coordinator has to come back to the person. The approval is not
+  revoked by the next thing the person says — the plan is bounded by its own steps, the
+  person can close it, and a hub whose work has changed files a new plan, which needs a
+  fresh authorization. The switch is per workspace, in the panel ("The team leader must
+  have your approval before it asks anything"), on by default, and `relayPlanGate: false`
+  in the row config turns it off for a deployment. The model's tool can file a plan, read
+  it, record an authorization the person gave it in words, and close one; it can never
+  refuse a plan on the person's behalf — that stays on the panel route.
 
 ### Limits of the relay
 
@@ -200,7 +205,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `relayAskTimeoutMs` | `120000` | Default wait of `ask_session`, in milliseconds (5000–600000). |
 | `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
 | `relayHubOnly` | `true` | Deployment default for the per-workspace routing switch: with it closed, a relay between two sessions that are neither is refused. The relay panel overrides it for one workspace. |
-| `relayPlanGate` | `true` | Deployment default for the per-workspace planning switch: on, the hub files a plan with `relay_plan` and nothing is relayed until the person approves it in the panel. The panel overrides it for one workspace. |
+| `relayPlanGate` | `true` | Deployment default for the per-workspace planning switch: on, the hub files a plan with `relay_plan` and nothing is relayed until the person authorizes it — in the conversation, or from the panel. The panel overrides the switch for one workspace. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -261,8 +266,10 @@ server to the authenticated page:
   "approve"|"reject"|"close", "planId": <n> }` → the person's decision. A decision about
   a plan that is no longer in force is refused with `409` instead of being applied to
   whatever replaced it, and the hub is told the outcome as a message, so it never has to
-  poll. Like the configuration route, this is a panel route: no relay can reach it, and
-  the tool the model holds can only file and read a plan.
+  poll. Like the configuration route, this is a panel route: no relay can reach it. The
+  tool the model holds can file and read a plan, record an authorization the person gave
+  it in the conversation, and close a plan; it can never refuse one on the person's
+  behalf, and the panel's own decision is what `decidedBy: "panel"` records.
 - `GET /maestro/relay/ledger?sessionId=<id>&limit=<n>` → the workspace's recorded
   relays, oldest first (at most 200, default 50), each with its state, the sessions
   involved, the turn and the answer text — or, for a refused one, its reason.

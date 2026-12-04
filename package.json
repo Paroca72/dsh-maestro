@@ -1,6 +1,6 @@
 {
   "name": "dsh-maestro",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Per-session working directories and a relay between the sessions of one workspace: the person grants directories and designates the hub, the sandbox honours the grants, and the model can hand work to a sibling session and get its answer back.",
   "license": "MIT",
   "author": "Samuele <cto@sensolabs.com>",

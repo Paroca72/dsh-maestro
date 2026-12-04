@@ -943,3 +943,46 @@ a file or a shell, and there is no gate there. The plugin cannot verify that the
 quoted in the plan is really that of the person: the one who approves checks it, and it is
 exactly the point. And it cannot stop a session already at work: a queued order is
 read when the queue reaches it.
+
+## Amendment 9 - the person authorizes in the conversation (2026-12-04, version 0.7.0)
+
+**What happened.** In the workspace *Souffleur* the hub filed a five-step plan (plan #3,
+5 steps, budget 10). The person answered **"Procedi"** in the chat. The hub asked the
+plugin for the plan's state, saw `proposed`, told the person "your approval has not
+reached the channel: you need to click Approve in the relay panel", and sent nothing. The
+gate was working exactly as built, and that is the defect: the only writer of an approval
+was the panel, while the person was authorizing the work in the conversation - where they
+had asked for it in the first place.
+
+**Why it was worse than one lost click.** Any message from the person after a plan was
+filed closed it (`plan-stale`); the hub then re-filed, which issued a new plan id and
+reset the approval. Plan ids 1, 2 and 3 in that record are that loop: the person added a
+note about Cloudflare email, the plan died, the hub re-filed with the note folded in, and
+the approval the person had already given in words was thrown away again.
+
+**The fix, at the owner.** The person's own message is the authorization; the plugin's
+job is to check the one thing it can check. `relay_plan` gains `approve` and `close`:
+`approve` is accepted only while the plan is `proposed`, and only when the person's last
+message in the hub session is **not** the message the plan was filed against - a message
+whose source says a person wrote it, which a relay can never be. The record keeps
+`decidedBy` (`panel`, `chat` or `hub`) and `decidedFrom` (the person's message id), the
+panel card says when the authorization came from the conversation, and the panel route
+remains the only writer of a refusal. `planCheck` no longer closes an approved plan when
+the person speaks again: the plan is bounded by its steps and its budget, the person can
+close it from the panel, and a hub whose work has changed files a new plan, which needs a
+fresh authorization. The `plan-stale` reason is retired; `plan-no-answer` and
+`plan-missing` replace it.
+
+**Verification.** Host 192/192 (were 189), bundle 13/13, `npm test` green. The new checks:
+the hub cannot authorize a plan the person has not answered; the request that filed a plan
+is not its authorization either; the person's word in the conversation authorizes it and
+the relay then runs; an approved plan survives the next thing the person says and stops at
+its budget; the hub may close a plan, and a plan the person refuses from the panel
+authorizes nothing. On the live route the plan now carries `decidedBy`, which is how the
+running profile is shown to hold this version.
+
+**Limit declared.** The plugin cannot read intent: it knows the person spoke after the
+plan, not that they said yes. A hub that records an authorization from a message that was
+not one is possible; the person sees it in the panel and closes the plan with one click,
+and the budget bounds what it costs. The alternative - the panel as the only writer - is
+what produced this amendment.

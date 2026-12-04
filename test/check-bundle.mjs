@@ -168,21 +168,27 @@ await ok('the relay fan-out is declared concurrency-safe', () => {
   }
 })
 
-await ok('the plan is approved by the person, never by the model', () => {
+await ok("a plan runs only on the person's authorization", () => {
   const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
   if (!relay.includes("export const PLAN_ROUTE = '/maestro/relay/plan'")) {
     throw new Error('lib/relay.js no longer serves the plan route')
   }
-  // The tool the model holds may file a plan and read it; the decision lives on the
-  // panel route, which no relay can reach.
   const at = relay.indexOf('name: TOOLS.plan')
   if (at < 0) throw new Error('the plan tool is gone')
   // The definition list ends at its own closing bracket: the routes below legitimately
   // name the decisions, the tool must not.
   const end = relay.indexOf('\n  ]\n', at)
   const tool = relay.slice(at, end < 0 ? relay.length : end)
-  if (!tool.includes("enum: ['file', 'status']")) throw new Error('the plan tool no longer restricts its own action')
-  if (tool.includes("'approve'") || tool.includes("'reject'")) throw new Error('the plan tool accepts a decision')
+  // The hub records the authorization the person gave it in the conversation, and may
+  // close a plan; it may never refuse one on their behalf, and a decision about the plan
+  // still comes from the panel route.
+  if (!tool.includes("'approve'") || !tool.includes("'close'")) {
+    throw new Error('the plan tool lost the actions the hub holds')
+  }
+  if (tool.includes("'reject'")) throw new Error('the plan tool may refuse a plan on the person\'s behalf')
+  if (!relay.includes("reason: 'plan-no-answer'")) {
+    throw new Error('an approval is no longer anchored on the person having spoken')
+  }
   const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   if (!client.includes('RELAY_PLAN')) throw new Error('the panel does not read the plan route')
   if (!client.includes('relayDecide') || !client.includes("planAction('approve'")) {

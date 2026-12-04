@@ -1497,10 +1497,12 @@ const whileProposed = await planTell.execute({ peer: planMember, task: 'status?'
 check('a filed plan authorizes nothing until the person approves it',
   whileProposed.ok === false && whileProposed.error === 'plan-waiting-approval', whileProposed)
 // A member's relay does not serve a step, so it is not the hub's problem to file one.
-// The tool cannot approve what it filed: the panel route is the only writer.
+// The tool cannot approve what it filed, and the person's own message that asked for the
+// work is not the authorization for it either: the plugin wants a word from them that
+// comes *after* the plan. The panel route is the other writer.
 const forgedAction = await planTool.execute({ action: 'approve' }, asPlanHub)
-check('the hub cannot approve its own plan through the tool',
-  forgedAction.ok === true && forgedAction.plan?.state === 'proposed', forgedAction)
+check('the request that filed a plan is not its authorization',
+  forgedAction.ok === false && forgedAction.error === 'plan-no-answer', forgedAction)
 const planRead = await planOf()
 check('the panel reads the plan, its budget and the switch',
   planRead?.plan?.state === 'proposed' && planRead?.plan?.steps?.length === 2
@@ -1540,7 +1542,15 @@ const memberOverBudget = await planHost.toolsOf(planReporter).find((tool) => too
   .execute({ peer: planHub, task: 'one more question' }, { agent: { id: planReporter } })
 check('a spent plan stops the members too, not only the hub',
   memberOverBudget.ok === false && memberOverBudget.error === 'plan-exhausted', memberOverBudget)
-// The person speaks again: the plan answered the previous request, so it dies with it.
+// The approved plan's relays are still in flight; let their turns close, so what follows
+// is measured by the plan and not by the in-flight guard.
+await planTurns(planMember, 70, 3)
+await planTurns(planIds[1], 80, 3)
+await new Promise((resolve) => setTimeout(resolve, 250))
+// The person speaks again after the plan was approved. The plan is not revoked by that:
+// it is bounded by its own steps and budget, the person can close it from the panel, and
+// a hub whose work has changed files a new one. Taking the approval back on any later
+// message is what left a real workspace with three plans and none of them running.
 planHost.sessions.get(planHub).append('user/message', {
   id: 'person-asked-2',
   role: 'user',
@@ -1548,29 +1558,49 @@ planHost.sessions.get(planHub).append('user/message', {
   source: { kind: 'user', rpcId: 'rpc-2' },
 })
 const afterNewWord = await planTell.execute({ peer: planMember, task: 'reply', step: 1 }, asPlanHub)
-check('a plan does not survive the next thing the person says',
-  afterNewWord.ok === false && afterNewWord.error === 'plan-stale', afterNewWord)
-await new Promise((resolve) => setTimeout(resolve, 250))
-check('the superseded plan is closed, not left authorizing work',
-  (await planOf())?.plan?.state === 'closed', (await planOf())?.plan?.state)
+check('an approved plan survives the next thing the person says, and stops at its budget',
+  afterNewWord.ok === false && afterNewWord.error === 'plan-exhausted', afterNewWord)
+// A new plan answers the new request. The hub cannot authorize its own plan: what it can
+// do is record the authorization the person gave it, and only once they have given it.
 const refiled = await planTool.execute({
   request: 'And then?',
   steps: [{ peer: planMember, ask: 'status?' }],
 }, asPlanHub)
 check('the next plan is filed against the new request, with a new id',
   refiled.ok === true && refiled.planId === filed.planId + 1 && refiled.state === 'proposed', refiled)
+const premature = await planTool.execute({ action: 'approve' }, asPlanHub)
+check('the hub cannot authorize a plan the person has not answered',
+  premature.ok === false && premature.error === 'plan-no-answer', premature)
+planHost.sessions.get(planHub).append('user/message', {
+  id: 'person-asked-3',
+  role: 'user',
+  content: [{ type: 'text', text: 'go ahead' }],
+  source: { kind: 'user', rpcId: 'rpc-3' },
+})
+const authorized = await planTool.execute({ action: 'approve' }, asPlanHub)
+check("the person's word in the conversation authorizes the plan",
+  authorized.ok === true && authorized.state === 'approved'
+  && (await planOf())?.plan?.decidedBy === 'chat', authorized)
+const afterChatApproval = await planTell.execute({ peer: planMember, task: 'status?', step: 1 }, asPlanHub)
+check('a plan authorized in the conversation opens the relay',
+  afterChatApproval.ok === true, afterChatApproval)
+// The hub may also stop the plan itself, and the panel keeps its own two decisions.
+const closed = await planTool.execute({ action: 'close' }, asPlanHub)
+const afterClose = await planTell.execute({ peer: planMember, task: 'insist', step: 1 }, asPlanHub)
+check('a plan the hub closes authorizes nothing',
+  closed.ok === true && closed.state === 'closed'
+  && afterClose.ok === false && afterClose.error === 'plan-required', afterClose)
+const refiledAgain = await planTool.execute({
+  request: 'And then?',
+  steps: [{ peer: planMember, ask: 'status?' }],
+}, asPlanHub)
 const rejected = await planHost.call('POST', relayModule.PLAN_ROUTE, {
-  sessionId: planHub, action: 'reject', planId: refiled.planId,
+  sessionId: planHub, action: 'reject', planId: refiledAgain.planId,
 })
 const afterReject = await planTell.execute({ peer: planMember, task: 'insist', step: 1 }, asPlanHub)
-check('a plan the person refuses authorizes nothing',
+check('a plan the person refuses from the panel authorizes nothing',
   rejected.body?.value?.state === 'rejected' && afterReject.ok === false && afterReject.error === 'plan-required',
   afterReject)
-// The approved plan's relays are still in flight; let their turns close so the switch
-// below is measured, and not the in-flight guard.
-await planTurns(planMember, 70, 3)
-await planTurns(planIds[1], 80, 3)
-await new Promise((resolve) => setTimeout(resolve, 250))
 // The gate is a per-workspace switch, like the routing.
 const openedGate = await planHost.call('PUT', relayModule.CONFIG_ROUTE, {
   sessionId: planHub, settings: { planGate: false },
