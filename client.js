@@ -276,6 +276,14 @@ window.__ModuleLoader__.load({
 .maestro-ledger-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
 .maestro-ledger-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maestro-ledger-text { margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.maestro-plan {
+  margin-top: 8px;
+  border: 1px solid var(--dsw-alias-border-secondary);
+  border-radius: 6px;
+  padding: 8px;
+}
+.maestro-plan-steps { margin: 4px 0 0; padding-left: 18px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.maestro-plan-actions { display: flex; gap: 8px; margin-top: 8px; }
 `
 
     /** One folder with a plus: "this session, and more directories". */
@@ -417,8 +425,23 @@ window.__ModuleLoader__.load({
         'relay.expired': 'expired',
         'relay.refused': 'refused',
         'relay.refusedWhy': 'Refused: the request did not go through the hub.',
+        'relay.refusedPlan': 'Refused: no plan of yours was in force for this session.',
+        'relay.refusedPlanStep': 'Refused: outside the plan you approved.',
         'relay.hubOnly': 'Route every relay through the hub',
         'relay.hubOnlyHint': 'Off, and two sessions may address each other directly.',
+        'relay.planGate': 'The team leader must have your approval before it asks anything',
+        'relay.planGateHint': 'On, it files a plan here and nothing is relayed until you approve it.',
+        'relay.plan': 'Plan',
+        'relay.planNone': 'No plan in this workspace.',
+        'relay.planRequest': 'What you asked',
+        'relay.planBudget': 'relays spent',
+        'relay.planApprove': 'Approve',
+        'relay.planReject': 'Refuse',
+        'relay.planClose': 'Close the plan',
+        'relay.planState.proposed': 'waiting for your approval',
+        'relay.planState.approved': 'approved',
+        'relay.planState.rejected': 'refused by you',
+        'relay.planState.closed': 'closed',
       },
       it: {
         'relay.menu': 'Maestro: relay tra sessioni…',
@@ -437,8 +460,23 @@ window.__ModuleLoader__.load({
         'relay.expired': 'scaduto',
         'relay.refused': 'rifiutato',
         'relay.refusedWhy': 'Rifiutato: la richiesta non passava dall\'hub.',
+        'relay.refusedPlan': 'Rifiutato: per questa sessione non c\'era un piano tuo in vigore.',
+        'relay.refusedPlanStep': 'Rifiutato: fuori dal piano che hai approvato.',
         'relay.hubOnly': 'Fai passare ogni relay dall\'hub',
         'relay.hubOnlyHint': 'Spento, due sessioni possono parlarsi direttamente.',
+        'relay.planGate': 'Il team leader deve farti approvare prima di chiedere qualcosa',
+        'relay.planGateHint': 'Acceso: prepara qui il piano, e finché non lo approvi non manda nulla.',
+        'relay.plan': 'Piano',
+        'relay.planNone': 'Nessun piano in questo workspace.',
+        'relay.planRequest': 'Cosa hai chiesto',
+        'relay.planBudget': 'relay spesi',
+        'relay.planApprove': 'Approva',
+        'relay.planReject': 'Rifiuta',
+        'relay.planClose': 'Chiudi il piano',
+        'relay.planState.proposed': 'in attesa della tua approvazione',
+        'relay.planState.approved': 'approvato',
+        'relay.planState.rejected': 'rifiutato da te',
+        'relay.planState.closed': 'chiuso',
       },
     }
 
@@ -850,6 +888,7 @@ window.__ModuleLoader__.load({
         // ------------------------------------------------------- relay panel
         const RELAY_PEERS = '/maestro/relay/peers'
         const RELAY_CONFIG = '/maestro/relay/config'
+        const RELAY_PLAN = '/maestro/relay/plan'
         const RELAY_LEDGER = '/maestro/relay/ledger'
 
         /**
@@ -894,6 +933,26 @@ window.__ModuleLoader__.load({
         }
 
         /**
+         * Decide on the plan of one workspace.
+         *
+         * The panel route is the only writer, and the tool the model holds cannot
+         * reach it: a plan is approved by the person or not at all.
+         */
+        async function relayDecide(payload) {
+          const response = await fetch(RELAY_PLAN, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          const body = await response.json().catch(() => null)
+          if (body === null) throw new Error(translate('error.body'))
+          if (response.ok !== true || body.ok !== true) {
+            throw new Error(body?.error?.message ?? translate('error.http').replace('{status}', String(response.status)))
+          }
+          return body.value
+        }
+
+        /**
          * The id tail that tells two same-titled sessions apart: a session id is
          * `session-<uuid>`, so the prefix carries no information on its own.
          */
@@ -910,6 +969,8 @@ window.__ModuleLoader__.load({
             peers: [],
             hub: null,
             hubOnly: true,
+            planGate: true,
+            plan: null,
             problem: null,
             relays: [],
             busy: false,
@@ -971,9 +1032,10 @@ window.__ModuleLoader__.load({
             void (async () => {
               try {
                 const query = '?workspaceId=' + encodeURIComponent(workspaceId)
-                const [peers, config, ledger] = await Promise.all([
+                const [peers, config, plan, ledger] = await Promise.all([
                   relayGet(RELAY_PEERS + query),
                   relayGet(RELAY_CONFIG + query),
+                  relayGet(RELAY_PLAN + query),
                   relayGet(RELAY_LEDGER + query + '&limit=20'),
                 ])
                 if (cancelled) return
@@ -982,7 +1044,9 @@ window.__ModuleLoader__.load({
                   peers: peers.peers,
                   hub: config.hub ?? null,
                   hubOnly: config.settings?.hubOnly !== false,
-                  problem: peers.storeProblem ?? config.storeProblem ?? null,
+                  planGate: config.settings?.planGate !== false,
+                  plan: plan.plan ?? null,
+                  problem: peers.storeProblem ?? config.storeProblem ?? plan.storeProblem ?? null,
                   relays: ledger.relays ?? [],
                   busy: false,
                   error: null,
@@ -1003,12 +1067,32 @@ window.__ModuleLoader__.load({
               await relayPut({
                 workspaceId,
                 hub: view.hub ?? null,
-                // The workspace's own switch: the deployment default is the row config.
-                settings: { hubOnly: view.hubOnly === true },
+                // The workspace's own switches: the deployment defaults are the row config.
+                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true },
               })
               // The write is the whole point of the window, so there is nothing left
               // to do in it: it closes, and reopening reads what was stored.
               relayOpen(null)
+            } catch (error) {
+              setView((current) => ({ ...current, busy: false, error: String(error?.message ?? error) }))
+            }
+          }
+
+          /**
+           * Approve, refuse or close the plan of this workspace.
+           *
+           * The answer is the plan as it is now, so the card needs no second read; the
+           * Host tells the hub, which is why the window can stay open here.
+           */
+          async function decide(action) {
+            setView((current) => ({ ...current, busy: true, error: null }))
+            try {
+              const plan = await relayDecide({
+                workspaceId,
+                action,
+                planId: view.plan?.planId,
+              })
+              setView((current) => ({ ...current, busy: false, plan, error: null }))
             } catch (error) {
               setView((current) => ({ ...current, busy: false, error: String(error?.message ?? error) }))
             }
@@ -1041,8 +1125,7 @@ window.__ModuleLoader__.load({
             ]),
           ]))
 
-          const ledger = (view.relays ?? []).slice().reverse().map((entry) => {
-            const state = entry.state === 'waiting'
+          const ledger = (view.relays ?? []).slice().reverse().map((entry) => {            const state = entry.state === 'waiting'
               ? translate('relay.waiting')
               : entry.state === 'expired'
                 ? translate('relay.expired')
@@ -1057,12 +1140,47 @@ window.__ModuleLoader__.load({
                 h('span', { key: 'state', className: 'maestro-chip' }, state),
               ]),
               entry.state === 'refused'
-                ? h('div', { key: 'text', className: 'maestro-ledger-text' }, translate('relay.refusedWhy'))
+                ? h('div', { key: 'text', className: 'maestro-ledger-text' }, entry.reason === 'not-through-hub'
+                  ? translate('relay.refusedWhy')
+                  : String(entry.reason ?? '').startsWith('plan-step')
+                    ? translate('relay.refusedPlanStep')
+                    : translate('relay.refusedPlan'))
                 : typeof entry.text === 'string' && entry.text !== ''
                   ? h('div', { key: 'text', className: 'maestro-ledger-text' }, entry.text.slice(0, 240))
                   : null,
             ])
           })
+
+          const plan = view.plan
+          const planAction = (key, label, action, primary) => h('button', {
+            key,
+            className: `maestro-action${primary === true ? ' is-primary' : ' is-quiet'}`,
+            type: 'button',
+            disabled: view.busy === true,
+            onClick: () => void decide(action),
+          }, translate(label))
+          // The plan card is the whole point of the gate: what the hub intends, against
+          // the request it answers, with the decision in the person's hands.
+          const planCard = plan === null || plan === undefined
+            ? h('div', { key: 'plan', className: 'maestro-empty' }, translate('relay.planNone'))
+            : h('div', { key: 'plan', className: 'maestro-plan' }, [
+              h('div', { key: 'head', className: 'maestro-ledger-head' }, [
+                h('span', { key: 'title', className: 'maestro-ledger-from' }, `${translate('relay.plan')} #${plan.planId}`),
+                h('span', { key: 'state', className: 'maestro-chip' }, translate('relay.planState.' + plan.state)),
+              ]),
+              h('div', { key: 'request', className: 'maestro-ledger-text' },
+                `${translate('relay.planRequest')}: ${plan.request}`),
+              h('ul', { key: 'steps', className: 'maestro-plan-steps' }, (plan.steps ?? []).map((step) => h('li', {
+                key: String(step.n),
+              }, `${step.n}. ${step.peer} — ${step.ask}`))),
+              h('div', { key: 'budget', className: 'maestro-hint' },
+                `${plan.used}/${plan.budget} ${translate('relay.planBudget')}`),
+              h('div', { key: 'actions', className: 'maestro-plan-actions' }, [
+                plan.state === 'proposed' ? planAction('approve', 'relay.planApprove', 'approve', true) : null,
+                plan.state === 'proposed' ? planAction('reject', 'relay.planReject', 'reject', false) : null,
+                plan.state === 'approved' ? planAction('close', 'relay.planClose', 'close', false) : null,
+              ]),
+            ])
 
           return h('div', { className: 'maestro-overlay' }, [
             h('style', { key: 'style' }, CSS),
@@ -1116,6 +1234,17 @@ window.__ModuleLoader__.load({
                   translate('relay.hubOnly'),
                 ]),
                 h('div', { key: 'routingHint', className: 'maestro-hint' }, translate('relay.hubOnlyHint')),
+                h('label', { key: 'planning', className: 'maestro-peer-hub' }, [
+                  h('input', {
+                    key: 'switch',
+                    type: 'checkbox',
+                    checked: view.planGate === true,
+                    onChange: (event) => setView((current) => ({ ...current, planGate: event.target.checked === true })),
+                  }),
+                  translate('relay.planGate'),
+                ]),
+                h('div', { key: 'planningHint', className: 'maestro-hint' }, translate('relay.planGateHint')),
+                planCard,
                 peers.length === 0
                   ? null
                   : h('div', { key: 'peersTitle', className: 'maestro-section' }, translate('relay.sessions')),

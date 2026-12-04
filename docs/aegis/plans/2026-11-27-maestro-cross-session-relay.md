@@ -883,3 +883,63 @@ a cornici concatenate: sono stati letti con un decodificatore scritto per l'occa
 del team leader: un hub puo' ancora aprire decine di catene nuove, e nessuna di quelle
 parte da un turno precedente, quindi la disciplina del lavoro (piano, perimetro, consulto
 del proprietario) resta un problema separato.
+
+## Emendamento 8 - il piano che la persona approva (2026-12-04, versione 0.6.0)
+
+**Cosa e' successo davvero.** Nel workspace "SC AI AutoTrader" una domanda del proprietario
+("il feed EURUSD e' ancora fermo, cosa e' il problema?") e' diventata un programma di
+ricerca di 29 ore: 16 turni dell'hub, 15 risposte di relay ricevute, e nessun momento in
+cui l'hub sia tornato a chiedere. Il proprietario ha dovuto fermare tutto due volte e poi
+chiudere la sessione. Il plugin, in tutto questo, non aveva alcun limite legato alla
+richiesta: `maxHops` conta i passaggi di una catena, ma ogni domanda nuova dell'hub apriva
+una catena nuova con hop 1, quindi quel tetto non si applicava mai.
+
+**La causa non e' un bug, e' un'assenza.** Il relay sapeva consegnare, ma non sapeva cosa
+il lavoro stesse servendo: nessun oggetto durevole legava le richieste di una sessione alla
+richiesta della persona. Il proprietario ha chiesto tre cose: che il team leader si
+organizzi un piano, che lo segua in modo rigoroso, e che non prenda iniziative senza
+consultarlo.
+
+**Cosa e' stato costruito.** Il piano e' un oggetto del workspace nella ledger (`plan`:
+id, stato, richiesta citata, passi, budget speso). Lo scrive l'hub con `relay_plan`
+(strumento nuovo, registrato per tutte le sessioni: solo l'hub puo' depositarlo) e lo
+approva la persona dal pannello, con due rotte nuove (`GET`/`POST /maestro/relay/plan`).
+Il cancello sta in `deliverRelay`, prima che il destinatario venga risolto o risvegliato:
+
+  - senza piano in vigore l'hub non consegna nulla (`plan-required`);
+  - piano depositato e non deciso: `plan-waiting-approval`;
+  - piano approvato: ogni relay dell'hub deve citare un passo (`step: <n>`), un passo vale
+    `PLAN_PER_STEP` = 2 relay e il piano vale passi x 2;
+  - il budget e' consumato anche dai relay dei membri, quindi un piano speso ferma tutta
+    la workspace e il coordinatore deve tornare dalla persona;
+  - una nuova richiesta della persona chiude il piano in vigore - l'identita' della
+    richiesta e' l'id del suo messaggio - perche' quel piano rispondeva a una domanda che
+    non c'e' piu';
+  - ogni rifiuto finisce nella ledger con il suo motivo e non interrompe nessuno;
+  - l'hub viene avvisato della decisione con un messaggio (form `notice`), quindi non deve
+    interrogare nessuno per sapere se puo' procedere.
+
+Il consumo del budget e' sincrono con la prenotazione in volo, per la stessa ragione per cui
+lo e' la prenotazione: due relay dispatchati nello stesso passo non possono prendersi
+entrambi l'ultimo posto di un passo.
+
+**Perche' cosi' e non solo un tetto.** Un tetto agli scambi avrebbe fermato la catena dopo
+N senza dire cosa il lavoro stesse servendo, e il team leader avrebbe potuto ripartire con
+una domanda nuova. Il piano lega ogni richiesta a un passo approvato, e l'approvazione e'
+della persona: l'interruttore e' per workspace, come la rotta, ed e' acceso di default.
+
+**Verifica.** Host 189/189 (erano 168: 21 controlli nuovi), bundle 13/13. Il blocco
+dedicato gira sui **default del plugin** (cancello acceso) e prova: nessun piano -> rifiuto
+registrato e nessuno svegliato; piano depositato -> niente finche' non e' deciso; lo
+strumento non puo' approvare se stesso; l'approvazione dal pannello apre la consegna e
+avvisa l'hub; un relay fuori piano, senza passo o su un passo speso viene rifiutato; il
+budget condiviso ferma anche i membri; una nuova parola della persona chiude il piano; un
+piano rifiutato non autorizza nulla; l'interruttore per workspace spegne il cancello. I
+fixture piu' vecchi girano con `relayPlanGate: false`: un test che mescola rotta e piano
+non proverebbe nessuno dei due.
+
+**Limiti dichiarati.** Il cancello governa il relay: due sessioni possono ancora scambiarsi
+un file o una shell, e li' non c'e' cancello. Il plugin non puo' verificare che la richiesta
+citata nel piano sia davvero quella della persona: la controlla chi approva, ed e'
+esattamente il punto. E non sa fermare una sessione gia' al lavoro: un ordine accodato viene
+letto quando la coda arriva a lui.

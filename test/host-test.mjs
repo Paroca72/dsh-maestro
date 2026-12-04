@@ -31,7 +31,10 @@ const brokenStore = path.join(root, 'broken.json')
  * @returns The row config.
  */
 function configFor(name, storePath, extra = {}) {
-  return { storePath, relayStorePath: path.join(root, name + '-relay.json'), ...extra }
+  // Fixtures are focused: the plan gate has its own block below and its own switch, and
+  // a fixture that exercises routing and planning at once proves neither. The plugin's
+  // own default — the gate is on — is what that block runs on.
+  return { relayPlanGate: false, storePath, relayStorePath: path.join(root, name + '-relay.json'), ...extra }
 }
 
 /** The installation's own ledger, which no test host may ever write. */
@@ -641,8 +644,8 @@ for (const id of peerIds) {
 }
 
 const tools = peerHost.toolsOf(peerIds[0])
-check('the five relay tools are registered in the agent scope',
-  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,ask_sessions,peer_changes,tell_session,workspace_peers',
+check('the six relay tools are registered in the agent scope',
+  tools.map((tool) => tool.name).sort().join(',') === 'ask_session,ask_sessions,peer_changes,relay_plan,tell_session,workspace_peers',
   tools.map((tool) => tool.name))
 // The driver of the Harness overlaps sibling calls only when the definition says
 // so; a tool that omits this is dispatched exclusively, one relay per step.
@@ -1201,8 +1204,8 @@ check('the notice names the workspace and its siblings',
   noticeForA.slice(0, 200))
 check('the notice lists a peer by title alone, with no retired role',
   noticeForA.includes('- cTrader') && !noticeForA.includes('- cTrader ('), noticeForA.slice(0, 200))
-check('the notice names all five relay tools',
-  ['workspace_peers', 'tell_session', 'ask_session', 'ask_sessions', 'peer_changes'].every((name) => noticeForA.includes(name)),
+check('the notice names all six relay tools',
+  ['workspace_peers', 'tell_session', 'ask_session', 'ask_sessions', 'peer_changes', 'relay_plan'].every((name) => noticeForA.includes(name)),
   noticeForA.slice(0, 240))
 check('the notice states the two ways to fan out',
   noticeForA.includes('delivered in parallel') && noticeForA.includes('ask_sessions to collect every answer')
@@ -1412,6 +1415,170 @@ check('a waiting relay whose request position is unknown is closed, not left in 
   && orphanRecord()?.relays?.[0]?.reason === 'request-position-unknown'
   && orphanHost.inboxOf(recoveryFrom).length === 0,
   { entry: orphanRecord()?.relays?.[0], answers: orphanHost.inboxOf(recoveryFrom).length })
+
+// ------------------------------------------------------- work needs a plan
+// The plugin's own defaults: the relay goes through the hub, and the hub may not ask
+// anyone anything before the person has approved a plan.
+const planIds = [0, 1, 2, 3].map((n) => `session-9140e00${n}-0000-0000-0000-000000000000`)
+const planWorkspace = { id: 'workspace-plan', title: 'Planned', path: root, sessionIds: planIds }
+const planHost = makeHost(path.join(root, 'plan-store'), 'workspace-write', { workspaces: [planWorkspace] })
+plugin.apply(planHost.ctx, {
+  storePath: path.join(root, 'plan-directories.json'),
+  relayStorePath: path.join(root, 'plan-relay.json'),
+})
+for (const id of planIds) {
+  planHost.sessions.set(id, sessionOf(id))
+  planHost.addAgent(id)
+  await planHost.emit('agent/created', { agent: planHost.agents.get(id), source: 'startup' })
+}
+// `sessionIds` is display order: the hub the plugin elects is the oldest session.
+const planHub = planIds[planIds.length - 1]
+const planMember = planIds[0]
+const planReporter = planIds[2]
+const asPlanHub = { agent: { id: planHub } }
+const planTool = planHost.toolsOf(planHub).find((tool) => tool.name === 'relay_plan')
+const planTell = planHost.toolsOf(planHub).find((tool) => tool.name === 'tell_session')
+const planOf = async () => {
+  const answer = await planHost.call('GET', relayModule.PLAN_ROUTE + '?sessionId=' + planHub)
+  return answer.body?.value
+}
+const planLedger = async () => {
+  const answer = await planHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + planHub)
+  return answer.body?.value?.relays ?? []
+}
+/** Drive one session's turns, the way a working session produces them. */
+const planTurns = async (id, first, count, text = 'fatto') => {
+  for (let index = 0; index < count; index += 1) {
+    const turn = first + index
+    await planHost.advance(id, 'turn/start', { turn })
+    await planHost.advance(id, 'assistant/message', {
+      turn, step: 1, message: { role: 'assistant', content: [{ type: 'text', text }] },
+    })
+    await planHost.advance(id, 'turn/end', { turn, reason: { kind: 'completed' } })
+  }
+}
+check('the plan tool is registered in every agent scope, the members included',
+  planIds.every((id) => planHost.toolsOf(id).some((tool) => tool.name === 'relay_plan')))
+// The person asked for something: that message is the mandate a plan answers.
+planHost.sessions.get(planHub).append('user/message', {
+  id: 'person-asked-1',
+  role: 'user',
+  content: [{ type: 'text', text: 'Chiedi a tutti se il bot sta funzionando' }],
+  source: { kind: 'user', rpcId: 'rpc-1' },
+})
+const beforePlan = await planTell.execute({ peer: planMember, task: 'stato?' }, asPlanHub)
+check('with no approved plan the hub may not ask anyone anything',
+  beforePlan.ok === false && beforePlan.error === 'plan-required'
+  && String(beforePlan.hint).includes('relay_plan') && planHost.inboxOf(planMember).length === 0, beforePlan)
+await new Promise((resolve) => setTimeout(resolve, 150))
+check('the refusal is recorded for the panel, and nobody was woken',
+  (await planLedger()).some((entry) => entry.state === 'refused' && entry.reason === 'plan-required'),
+  (await planLedger()).map((entry) => [entry.state, entry.reason]))
+// A member may still talk to the hub with no plan in force: that is how work reaches
+// the person, and it is the hub that files the plan.
+const memberReport = await planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
+  .execute({ peer: planHub, task: 'riferisco io' }, { agent: { id: planReporter } })
+check('a member may still report to the hub while no plan is in force',
+  memberReport.ok === true && planHost.inboxOf(planHub).length === 1, memberReport)
+// The hub reads it, which closes that relay and frees its slot for the plan below.
+await planTurns(planHub, 60, 1, 'letto')
+await new Promise((resolve) => setTimeout(resolve, 150))
+const filed = await planTool.execute({
+  request: 'Chiedi a tutti se il bot sta funzionando',
+  steps: [
+    { peer: planMember, ask: 'il bot MT5 risponde?' },
+    { peer: planIds[1], ask: 'il bot cTrader risponde?' },
+  ],
+}, asPlanHub)
+check('the hub files a plan that quotes the person and names its steps',
+  filed.ok === true && filed.state === 'proposed' && filed.steps === 2 && filed.budget === 4
+  && String(filed.note).includes('waiting for the person'), filed)
+const whileProposed = await planTell.execute({ peer: planMember, task: 'stato?', step: 1 }, asPlanHub)
+check('a filed plan authorizes nothing until the person approves it',
+  whileProposed.ok === false && whileProposed.error === 'plan-waiting-approval', whileProposed)
+// A member's relay does not serve a step, so it is not the hub's problem to file one.
+// The tool cannot approve what it filed: the panel route is the only writer.
+const forgedAction = await planTool.execute({ action: 'approve' }, asPlanHub)
+check('the hub cannot approve its own plan through the tool',
+  forgedAction.ok === true && forgedAction.plan?.state === 'proposed', forgedAction)
+const planRead = await planOf()
+check('the panel reads the plan, its budget and the switch',
+  planRead?.plan?.state === 'proposed' && planRead?.plan?.steps?.length === 2
+  && planRead?.planGate === true && planRead?.perStep === 2 && planRead?.hub === planHub, planRead)
+const approved = await planHost.call('POST', relayModule.PLAN_ROUTE, {
+  sessionId: planHub, action: 'approve', planId: filed.planId,
+})
+check('the person approves the plan from the panel, and the hub is told',
+  approved.status === 200 && approved.body?.value?.state === 'approved' && approved.body?.value?.toldTheHub === true
+  && String(planHost.inboxOf(planHub).at(-1)?.content?.[0]?.text).includes('APPROVED'),
+  { answer: approved.body?.value?.state, told: String(planHost.inboxOf(planHub).at(-1)?.content?.[0]?.text).slice(0, 60) })
+const wrongPlan = await planHost.call('POST', relayModule.PLAN_ROUTE, {
+  sessionId: planHub, action: 'approve', planId: filed.planId + 7,
+})
+check('a decision about another plan is refused instead of applied',
+  wrongPlan.status === 409 && wrongPlan.body?.error?.code === 'plan-changed', wrongPlan)
+const stepOne = await planTell.execute({ peer: planMember, task: 'stato?', step: 1 }, asPlanHub)
+check('an approved plan opens the relay, and the relay names its step',
+  stepOne.ok === true && Number.isSafeInteger(stepOne.relayId) && planHost.inboxOf(planMember).length === 1, stepOne)
+const offPlan = await planTell.execute({ peer: planMember, task: 'altra cosa', step: 3 }, asPlanHub)
+check('a relay outside the plan is refused, and the refusal lists the steps',
+  offPlan.ok === false && offPlan.error === 'plan-step-unknown' && String(offPlan.detail).includes('1:'), offPlan)
+const noStep = await planTell.execute({ peer: planMember, task: 'altra cosa' }, asPlanHub)
+check('a relay with no step is refused while a plan is in force',
+  noStep.ok === false && noStep.error === 'plan-step-missing', noStep)
+const stepOneAgain = await planTell.execute({ peer: planMember, task: 'replica', step: 1 }, asPlanHub)
+const stepOneTooMany = await planTell.execute({ peer: planMember, task: 'ancora', step: 1 }, asPlanHub)
+check('one step is worth two relays, and then it is spent',
+  stepOneAgain.ok === true && stepOneTooMany.ok === false && stepOneTooMany.error === 'plan-step-spent',
+  { second: stepOneAgain.ok, third: stepOneTooMany.error })
+const stepTwoFirst = await planTell.execute({ peer: planIds[1], task: 'stato?', step: 2 }, asPlanHub)
+const stepTwoSecond = await planTell.execute({ peer: planIds[1], task: 'replica', step: 2 }, asPlanHub)
+check('the second step spends the rest of the budget',
+  stepTwoFirst.ok === true && stepTwoSecond.ok === true,
+  { first: stepTwoFirst.error, second: stepTwoSecond.error })
+const memberOverBudget = await planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
+  .execute({ peer: planHub, task: 'ancora una domanda' }, { agent: { id: planReporter } })
+check('a spent plan stops the members too, not only the hub',
+  memberOverBudget.ok === false && memberOverBudget.error === 'plan-exhausted', memberOverBudget)
+// The person speaks again: the plan answered the previous request, so it dies with it.
+planHost.sessions.get(planHub).append('user/message', {
+  id: 'person-asked-2',
+  role: 'user',
+  content: [{ type: 'text', text: 'Allora?' }],
+  source: { kind: 'user', rpcId: 'rpc-2' },
+})
+const afterNewWord = await planTell.execute({ peer: planMember, task: 'rispondi', step: 1 }, asPlanHub)
+check('a plan does not survive the next thing the person says',
+  afterNewWord.ok === false && afterNewWord.error === 'plan-stale', afterNewWord)
+await new Promise((resolve) => setTimeout(resolve, 250))
+check('the superseded plan is closed, not left authorizing work',
+  (await planOf())?.plan?.state === 'closed', (await planOf())?.plan?.state)
+const refiled = await planTool.execute({
+  request: 'Allora?',
+  steps: [{ peer: planMember, ask: 'stato?' }],
+}, asPlanHub)
+check('the next plan is filed against the new request, with a new id',
+  refiled.ok === true && refiled.planId === filed.planId + 1 && refiled.state === 'proposed', refiled)
+const rejected = await planHost.call('POST', relayModule.PLAN_ROUTE, {
+  sessionId: planHub, action: 'reject', planId: refiled.planId,
+})
+const afterReject = await planTell.execute({ peer: planMember, task: 'insisti', step: 1 }, asPlanHub)
+check('a plan the person refuses authorizes nothing',
+  rejected.body?.value?.state === 'rejected' && afterReject.ok === false && afterReject.error === 'plan-required',
+  afterReject)
+// The approved plan's relays are still in flight; let their turns close so the switch
+// below is measured, and not the in-flight guard.
+await planTurns(planMember, 70, 3)
+await planTurns(planIds[1], 80, 3)
+await new Promise((resolve) => setTimeout(resolve, 250))
+// The gate is a per-workspace switch, like the routing.
+const openedGate = await planHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: planHub, settings: { planGate: false },
+})
+const freeRelay = await planTell.execute({ peer: planMember, task: 'senza piano' }, asPlanHub)
+check('the panel turns the gate off for one workspace',
+  openedGate.status === 200 && openedGate.body?.value?.settings?.planGate === false && freeRelay.ok === true,
+  { settings: openedGate.body?.value?.settings, relay: freeRelay.error ?? freeRelay.relayId })
 
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [

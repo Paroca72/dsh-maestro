@@ -46,6 +46,13 @@ const DEFAULT_CONFIG = {
    * between two members is refused. `false` reopens the peer-to-peer mesh.
    */
   relayHubOnly: true,
+  /**
+   * Whether work in a workspace needs a plan the person approved. On by default:
+   * the hub files the plan with `relay_plan`, the person approves or refuses it in
+   * the relay panel, and until then every relay the hub sends is refused. `false`
+   * lets the hub relay without asking first.
+   */
+  relayPlanGate: true,
 }
 
 /**
@@ -101,6 +108,10 @@ function normalizeConfig(value) {
   if (raw.relayHubOnly !== undefined && raw.relayHubOnly !== null) {
     if (typeof raw.relayHubOnly !== 'boolean') throw new Error('relayHubOnly must be a boolean')
     config.relayHubOnly = raw.relayHubOnly
+  }
+  if (raw.relayPlanGate !== undefined && raw.relayPlanGate !== null) {
+    if (typeof raw.relayPlanGate !== 'boolean') throw new Error('relayPlanGate must be a boolean')
+    config.relayPlanGate = raw.relayPlanGate
   }
   return config
 }

@@ -158,9 +158,9 @@ await ok('the relay fan-out is declared concurrency-safe', () => {
   if (!relay.includes('isConcurrencySafe: () => true')) {
     throw new Error('lib/relay.js never declares its tools safe to run beside a sibling call')
   }
-  const names = [...relay.matchAll(/^  (peers|tell|ask|askMany|changes): '/gm)].map((match) => match[1])
-  if (names.join(',') !== 'peers,tell,ask,askMany,changes') {
-    throw new Error('TOOLS no longer declares the five relay tools in order: ' + names.join(','))
+  const names = [...relay.matchAll(/^  (peers|tell|ask|askMany|changes|plan): '/gm)].map((match) => match[1])
+  if (names.join(',') !== 'peers,tell,ask,askMany,changes,plan') {
+    throw new Error('TOOLS no longer declares the six relay tools in order: ' + names.join(','))
   }
   const definitions = (relay.match(/^      name: TOOLS\./gm) ?? []).length
   if (definitions !== names.length) {
@@ -168,8 +168,29 @@ await ok('the relay fan-out is declared concurrency-safe', () => {
   }
 })
 
-await ok('a successful save closes the relay window', () => {
+await ok('the plan is approved by the person, never by the model', () => {
+  const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
+  if (!relay.includes("export const PLAN_ROUTE = '/maestro/relay/plan'")) {
+    throw new Error('lib/relay.js no longer serves the plan route')
+  }
+  // The tool the model holds may file a plan and read it; the decision lives on the
+  // panel route, which no relay can reach.
+  const at = relay.indexOf('name: TOOLS.plan')
+  if (at < 0) throw new Error('the plan tool is gone')
+  // The definition list ends at its own closing bracket: the routes below legitimately
+  // name the decisions, the tool must not.
+  const end = relay.indexOf('\n  ]\n', at)
+  const tool = relay.slice(at, end < 0 ? relay.length : end)
+  if (!tool.includes("enum: ['file', 'status']")) throw new Error('the plan tool no longer restricts its own action')
+  if (tool.includes("'approve'") || tool.includes("'reject'")) throw new Error('the plan tool accepts a decision')
   const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  if (!client.includes('RELAY_PLAN')) throw new Error('the panel does not read the plan route')
+  if (!client.includes('relayDecide') || !client.includes("planAction('approve'")) {
+    throw new Error('the panel cannot decide on a plan')
+  }
+})
+
+await ok('a successful save closes the relay window', () => {  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
   const at = client.indexOf('async function save()')
   if (at < 0) throw new Error('client.js has no save action for the relay configuration')
   // The window is a dialog with one job, so the write must also dismiss it: it used
@@ -243,7 +264,7 @@ await ok('index.js loads and validates its Config', async () => {
     throw new Error('valid config rejected: ' + JSON.stringify(good))
   }
   if (good.value.storePath !== null) throw new Error('storePath default lost')
-  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }]) {
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }]) {
     if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
   }
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
@@ -252,6 +273,12 @@ await ok('index.js loads and validates its Config', async () => {
   if (standard.validate(undefined).value?.relayHubOnly !== true) throw new Error('the routing default is not closed')
   if (standard.validate({ relayHubOnly: false }).value?.relayHubOnly !== false) {
     throw new Error('an opened routing was rejected: ' + JSON.stringify(standard.validate({ relayHubOnly: false })))
+  }
+  // Work needs a plan the person approved unless the deployment says otherwise: the
+  // default nobody had to configure is the one that consults them.
+  if (standard.validate(undefined).value?.relayPlanGate !== true) throw new Error('the planning gate is off by default')
+  if (standard.validate({ relayPlanGate: false }).value?.relayPlanGate !== false) {
+    throw new Error('a workspace that turns the gate off was rejected')
   }
 })
 

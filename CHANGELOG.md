@@ -6,6 +6,29 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.6.0] - 2026-12-04
+
+### Added
+
+- **A plan the person approves before any relay runs.** The hub files it with
+  `relay_plan`: the person's request quoted as they wrote it, then one step per session
+  it means to ask. The relay panel shows the plan with *Approve*, *Refuse* and *Close*,
+  and until the person approves it every relay the hub sends is refused — recorded in the
+  ledger, delivered to nobody. Once approved, each relay names the step it serves
+  (`step: <n>`), **a step is worth two relays** and the plan as many as its steps allow;
+  a relay outside the plan, or one that overruns a step or the budget, is refused. The
+  members' own relays spend the same budget, so a spent plan stops the whole workspace and
+  the coordinator has to come back to the person instead of widening the work on its own.
+  A new message from the person closes the plan in force, because it answered the previous
+  request. `relayPlanGate` is the deployment default (on), the panel holds the
+  per-workspace switch, and the tool the model holds can file and read a plan but never
+  approve one: the panel route is the only writer, and the hub is told the outcome.
+- `GET /maestro/relay/plan` reads the plan in force, its steps and the budget each step
+  has spent; `POST /maestro/relay/plan` takes the person's decision, and refuses (`409`)
+  a decision about a plan that is no longer the one in force.
+- `tell_session`, `ask_session` and `ask_sessions` accept `step`, the plan step a relay
+  serves.
+
 ## [0.5.1] - 2026-12-04
 
 ### Fixed

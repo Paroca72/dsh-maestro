@@ -63,7 +63,7 @@ boundary is the host's decision, not a side effect of delegation.
 A workspace can hold several sessions that are parts of one project (a bot, its
 API, a web app). This plugin lets the model in one of them hand a task to another
 and get the answer back, without the person leaving the session they are working
-in. The Host half gives every session of a workspace five tools:
+in. The Host half gives every session of a workspace six tools:
 
 | Tool | What it does |
 |---|---|
@@ -72,6 +72,7 @@ in. The Host half gives every session of a workspace five tools:
 | `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
 | `ask_sessions` | Fans out in one call: several siblings, each with its own task, delivered in parallel, and one result carrying every answer. A session still working when the timeout expires is reported as pending and answers later as a message. |
 | `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
+| `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask — or reads the one in force. The person approves or refuses it in the relay panel; until they do, nothing the hub sends is delivered. |
 
 - A relay is delivered to a session that is **not open** by starting it first: the
   Harness session controller resolves *or resumes* the target, and the answer reports
@@ -81,8 +82,11 @@ in. The Host half gives every session of a workspace five tools:
   open, and says so instead of loading it.
 - The message carries the Harness's own `agent-message`/`relay` attribution, so the
   recipient's chat shows which session asked, not the person's own words.
-- The answer is the recipient's closing text of the turn that claimed the request,
-  delivered back as another relay: the recipient needs no extra tool to answer.
+- The answer is the recipient's closing text of the turn that **read** the request —
+  identified by the id of the delivered message, which the Harness queue preserves —
+  delivered back as another relay: the recipient needs no extra tool to answer. A
+  request that waits in the target's inbox while it is busy is therefore answered by
+  the turn that picks it up, not by the one that happened to be running.
 - Every session is also told the catalogue in its prompt context, and told to ask
   the person when a name is unknown or ambiguous.
 - One session of the workspace acts as the **hub**: it is told to coordinate the
@@ -108,6 +112,20 @@ in. The Host half gives every session of a workspace five tools:
   caller's choice: gather every answer before writing one report (`ask_sessions`, or
   `ask_session` once per sibling), or report each answer as it arrives
   (`tell_session`, once per sibling).
+- **Work needs a plan the person approved.** The hub files it with `relay_plan`, quoted
+  from the person's own request, with one step per session it means to ask; the plan
+  appears in the relay panel, where the person approves it, refuses it, or closes the
+  plan in force. Until then every relay the hub sends is refused, and the refusal says
+  so instead of interrupting anyone. Once approved, each relay names the step it serves
+  (`step: <n>`), **a step is worth two relays**, and the plan as many as its steps
+  allow; a relay outside the plan, or a step already spent, is refused and recorded.
+  The budget is shared with the members' own relays, so a spent plan stops the whole
+  workspace and the coordinator has to come back to the person. A new message from the
+  person closes the plan in force: it answered the previous request, and the next one
+  needs its own. The switch is per workspace, in the panel ("The team leader must have
+  your approval before it asks anything"), on by default, and `relayPlanGate: false`
+  in the row config turns it off for a deployment. The model's tool can file a plan and
+  read it — it can never approve one: the panel route is the only writer.
 
 ### Limits of the relay
 
@@ -182,6 +200,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `relayAskTimeoutMs` | `120000` | Default wait of `ask_session`, in milliseconds (5000–600000). |
 | `announcePeersToModel` | `true` | Whether the model is told which sessions share this one's workspace. |
 | `relayHubOnly` | `true` | Deployment default for the per-workspace routing switch: with it closed, a relay between two sessions that are neither is refused. The relay panel overrides it for one workspace. |
+| `relayPlanGate` | `true` | Deployment default for the per-workspace planning switch: on, the hub files a plan with `relay_plan` and nothing is relayed until the person approves it in the panel. The panel overrides it for one workspace. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -234,6 +253,16 @@ server to the authenticated page:
   touches only the keys it names, so switching the routing cannot drop a limit set
   earlier. `"hubOnly": false` opens that workspace's routing, `true` closes it, and
   `null` clears the workspace's own value so the deployment default applies again.
+  `"planGate"` works the same way for the planning gate.
+- `GET /maestro/relay/plan?sessionId=<id>` → the plan in force in that workspace, with
+  its state, the request it answers, its steps and how much of the budget each has
+  spent, next to the workspace's `planGate` and the per-step allowance.
+- `POST /maestro/relay/plan` with `{ "sessionId": "...", "action":
+  "approve"|"reject"|"close", "planId": <n> }` → the person's decision. A decision about
+  a plan that is no longer in force is refused with `409` instead of being applied to
+  whatever replaced it, and the hub is told the outcome as a message, so it never has to
+  poll. Like the configuration route, this is a panel route: no relay can reach it, and
+  the tool the model holds can only file and read a plan.
 - `GET /maestro/relay/ledger?sessionId=<id>&limit=<n>` → the workspace's recorded
   relays, oldest first (at most 200, default 50), each with its state, the sessions
   involved, the turn and the answer text — or, for a refused one, its reason.
