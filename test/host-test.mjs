@@ -167,6 +167,8 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
   const registered = []
   /** Messages each agent received through `followup`. */
   const delivered = new Map()
+  /** Messages delivered but not yet read by a turn: the host's own inbox queue. */
+  const queued = new Map()
   const workspaces = options.workspaces ?? []
   const titles = options.titles ?? new Map()
   const changes = options.changes ?? new Map()
@@ -186,6 +188,9 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
       delivered.set(id, list)
       const session = sessions.get(id)
       if (session !== undefined) session.append('agent/inbox/spliced', { 'next-turn': [message] })
+      const waiting = queued.get(id) ?? []
+      waiting.push(message)
+      queued.set(id, waiting)
     }
     if (mode !== 'none') {
       agent.ctx = {
@@ -295,6 +300,26 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
     },
   }
 
+  /**
+   * Commit the one message a turn now reads, the way the host drains its inbox.
+   *
+   * The queue yields each delivered message as a `user/message` carrying the SAME id
+   * the splice carried, one per turn: a request delivered while the target is busy
+   * waits here instead, and is read by a later turn than the one that was running.
+   * That id is what ties an answer to the request it belongs to.
+   *
+   * @param id - Session whose turn just opened.
+   * @param session - That session's log.
+   */
+  async function drain(id, session) {
+    const waiting = queued.get(id) ?? []
+    const [message] = waiting
+    if (message === undefined) return
+    queued.set(id, waiting.slice(1))
+    const event = session.append('user/message', { id: message.id, role: 'user', content: message.content })
+    await emit('session/event', session, event)
+  }
+
   async function call(method, url, body) {
     const pathname = url.split('?')[0]
     const handler = routes.get(pathname)
@@ -345,6 +370,7 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
       if (session === undefined) throw new Error(`no session ${id}`)
       const event = session.append(type, data)
       await emit('session/event', session, event)
+      if (type === 'turn/start') await drain(id, session)
       return event
     },
     /** mode: 'scoped' (agent context with systemPrompt), 'no-prompt', or 'none'. */
@@ -727,13 +753,22 @@ const asking = askTool.execute({ peer: 'Web server', task: 'serve una nuova API:
 // The delivery commits asynchronously; let it land before driving the target's
 // turn, so the request is really inside the turn that answers it.
 await new Promise((resolve) => setTimeout(resolve, 20))
+// "Web server" already had one relay waiting (the evidence `tell` above), and a turn
+// reads one queued request: the ask is read by the turn after the one that reads it.
 await peerHost.advance(peerIds[2], 'turn/start', { turn: 3 })
 await peerHost.advance(peerIds[2], 'assistant/message', {
   turn: 3,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'Ecco il payload: POST /api/orders' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Elenco delle modifiche ricevuto.' }] },
 })
 await peerHost.advance(peerIds[2], 'turn/end', { turn: 3, reason: { kind: 'completed' } })
+await peerHost.advance(peerIds[2], 'turn/start', { turn: 4 })
+await peerHost.advance(peerIds[2], 'assistant/message', {
+  turn: 4,
+  step: 1,
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Ecco il payload: POST /api/orders' }] },
+})
+await peerHost.advance(peerIds[2], 'turn/end', { turn: 4, reason: { kind: 'completed' } })
 const answered = await asking
 check('ask_session returns the answer of the turn it waited for',
   answered.ok === true && answered.status === 'answered'
@@ -920,6 +955,54 @@ const raceAnswer = await raceFlight
 check('a relay is answered by the turn that claimed it, not by the session first turn',
   String(raceAnswer.answer).includes('il mandato vero') && !String(raceAnswer.answer).includes('nessun mandato dichiarato'),
   raceAnswer)
+
+// The production case, taken from the log of the "SC AI AutoTrader" workspace: three
+// requests were queued behind one running turn (turn 26, which the person aborted) and
+// the target then read them one per turn (27, 28, 29). Anchoring the answer on the
+// first turn that opened after the splice handed that one turn every queued request:
+// the hub received the same report three times, and the STOP order — queued third —
+// was settled with the report of the turn before it.
+const queueIds = [0, 1].map((n) => `session-4e0e000${n}-0000-0000-0000-000000000000`)
+const queueWorkspace = { id: 'workspace-queue', title: 'Queue', path: root, sessionIds: queueIds }
+const queueStore = path.join(root, 'queue-store')
+const queueHost = makeHost(queueStore, 'workspace-write', { workspaces: [queueWorkspace] })
+plugin.apply(queueHost.ctx, configFor('queue', queueStore, { relayHubOnly: false }))
+for (const id of queueIds) {
+  queueHost.sessions.set(id, sessionOf(id))
+  queueHost.addAgent(id)
+  await queueHost.emit('agent/created', { agent: queueHost.agents.get(id), source: 'startup' })
+}
+// The target is already working when the requests arrive.
+await queueHost.advance(queueIds[0], 'turn/start', { turn: 3 })
+await queueHost.advance(queueIds[0], 'assistant/message', {
+  turn: 3,
+  step: 1,
+  message: { role: 'assistant', content: [{ type: 'text', text: 'lavoro in corso' }] },
+})
+const queuedAsks = ['primo', 'secondo', 'STOP'].map((task) =>
+  queueHost.toolsOf(queueIds[1]).find((tool) => tool.name === 'ask_session')
+    .execute({ peer: queueIds[0], task, timeout_seconds: 20 }, { agent: { id: queueIds[1] } }))
+await waitFor(() => queueHost.inboxOf(queueIds[0]).length === 3)
+// The person aborts the running turn, exactly as the owner did, and the queued
+// requests survive it.
+await queueHost.advance(queueIds[0], 'turn/end', { turn: 3, reason: { kind: 'aborted', reason: { kind: 'user' } } })
+for (const turn of [4, 5, 6]) {
+  await queueHost.advance(queueIds[0], 'turn/start', { turn })
+  await queueHost.advance(queueIds[0], 'assistant/message', {
+    turn,
+    step: 1,
+    message: { role: 'assistant', content: [{ type: 'text', text: 'risposta ' + turn }] },
+  })
+  await queueHost.advance(queueIds[0], 'turn/end', { turn, reason: { kind: 'completed' } })
+}
+const queueAnswers = (await Promise.all(queuedAsks)).map((outcome) => String(outcome.answer).trim())
+check('three requests queued behind one running turn are answered one turn each',
+  new Set(queueAnswers).size === 3
+  && [4, 5, 6].every((turn) => queueAnswers.some((text) => text.includes('risposta ' + turn))),
+  queueAnswers.map((text) => text.slice(0, 60)))
+check('a queued order is never settled with the answer of the turn before it',
+  queueAnswers.filter((text) => text.includes('lavoro in corso')).length === 0,
+  queueAnswers.map((text) => text.slice(0, 60)))
 
 // ----------------------------------------------- routing closed through the hub
 // The default: work goes through the hub. A relay between two members is refused and
@@ -1255,6 +1338,7 @@ const recoveryHost = makeHost(path.join(root, 'recovery-store.json'), 'workspace
 const recoverySession = sessionOf(recoveryTo)
 recoverySession.append('agent/inbox/spliced', { 'next-turn': [{ id: 'message-recovered' }] })
 recoverySession.append('turn/start', { turn: 5 })
+recoverySession.append('user/message', { id: 'message-recovered', role: 'user', content: [{ type: 'text', text: 'lavoro interrotto' }] })
 recoverySession.append('assistant/message', {
   turn: 5,
   step: 1,

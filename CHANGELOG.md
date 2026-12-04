@@ -6,6 +6,19 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.5.1] - 2026-12-04
+
+### Fixed
+
+- **A relay's answer belongs to the turn that actually read the request.** The plugin
+  anchored it on the first turn to open after the delivery, so three requests queued
+  behind one running turn were all resolved by that one turn: three senders received the
+  same text, and a STOP order was settled with the report of the turn before it — before
+  the turn that answered it had even started. The request is now identified by the id of
+  its own message, which the queue preserves, and the answer is the closing text of the
+  turn that contains it. In a real workspace this made a queued order look ignored when
+  the target had in fact carried it out.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

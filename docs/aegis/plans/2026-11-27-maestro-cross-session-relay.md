@@ -840,3 +840,46 @@ in silenzio e rotta di nuovo aperta. Verifica: host **166/166** (erano 159); il 
 "cancellare l'interruttore lascia in pace gli altri limiti di quel workspace" e' stato
 provato al negativo ripristinando la sostituzione, e tre controlli sono diventati rossi,
 incluso quello che pretende il default chiuso dopo il `null`.
+
+## Emendamento 7 - la risposta appartiene al turno che l'ha letta (2026-12-04, versione 0.5.1)
+
+**Sintomo, dal workspace "SC AI AutoTrader".** Il team leader ha chiesto tre cose a MT5
+(relay #76, #78, #80; l'ultima un ORDINE DI STOP del proprietario) e ha ricevuto tre
+volte lo stesso testo: il report del turno 27. La ledger riporta `turn: 27` per tutte e
+tre e lo stesso `at` al millisecondo (1796293165818): un solo `turn/end` ha chiuso tre
+relay. Il log di MT5 mostra cosa era successo davvero: i tre messaggi sono stati accodati
+in `agent/inbox/spliced` (seq 2563, 2590, 2656) mentre la sessione era dentro il turno 26
+- che il proprietario ha interrotto (`turn/end`, `aborted`/`user`) - e poi letti uno per
+turno: 27 (#76), 28 (#78), 29 (#80). Al turno 29 MT5 ha risposto esattamente `fermato`,
+cioe' l'ordine di stop era stato eseguito; il plugin lo aveva pero' gia' chiuso alle
+10:19:25 con il testo del turno 27, prima che il turno 29 esistesse.
+
+**Causa.** `answerFrom`/`progressFrom` ancoravano la risposta al **primo `turn/start`
+successivo alla posizione della splice**. Una richiesta accodata mentre il destinatario
+lavora viene letta da un turno successivo, e tre richieste accodate dietro lo stesso turno
+vengono lette da tre turni diversi: la prima di quelle partenze si prendeva tutte le
+richieste in coda. Non era un problema di testo: era la correlazione a essere sbagliata,
+quindi qualunque testo fosse arrivato dopo finiva attribuito alla richiesta sbagliata.
+
+**Correzione - il proprietario e' `lib/relay.js`.** La richiesta e' identificata dal **suo
+messaggio**: l'id che la splice porta con se' e che il `user/message` prodotto dalla coda
+riporta identico (`user/message` seq 2660/2690/2731 con gli stessi id di relay #76/#78/#80).
+Il turno che ha letto la richiesta e' quello che contiene quel messaggio; `answerFrom`
+legge l'ultimo testo assistant di quel turno e `progressFrom` aspetta la sua `turn/end`.
+La posizione resta nella ledger come prova che la consegna e' avvenuta, ma non decide piu'
+nulla; `user/message` e' entrato fra gli eventi tracciati, e un record che non porta
+nemmeno l'identita' del messaggio si chiude con `request-identity-unknown` invece di
+restare in volo.
+
+**Verifica.** Host **168/168** (erano 166). Il banco di prova ora modella la coda come il
+log reale (una richiesta per turno, con lo stesso id della splice) e il caso di produzione
+e' un controllo a se': tre richieste accodate dietro un turno in corso, il turno
+interrotto, poi tre turni che le leggono. Provato al negativo rimettendo la regola
+posizionale: tornano `["risposta 4","risposta 4","risposta 4"]` e un `ask_session` riceve
+il testo del turno che aveva risposto a un'altra richiesta. I log delle sessioni sono zstd
+a cornici concatenate: sono stati letti con un decodificatore scritto per l'occasione.
+
+**Limite dichiarato.** La correzione riguarda la lettura della risposta, non il comportamento
+del team leader: un hub puo' ancora aprire decine di catene nuove, e nessuna di quelle
+parte da un turno precedente, quindi la disciplina del lavoro (piano, perimetro, consulto
+del proprietario) resta un problema separato.
