@@ -196,18 +196,24 @@ await ok("a plan runs only on the person's authorization", () => {
   }
 })
 
-await ok('a pending plan announces itself in the conversation', () => {
-  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
-  if (!client.includes("ctx.slots.inject('conversation.input.dock'")) {
-    throw new Error('the plan bar is no longer registered in the conversation dock')
-  }
-  if (!client.includes('props?.sessionId')) throw new Error('the plan bar does not read the session it belongs to')
-  // The bar opens the panel and decides by workspace id, so a session-scoped read of the
-  // plan has to name the workspace it resolved.
+await ok('a filed plan is reviewed in the conversation', () => {
   const relay = fs.readFileSync(path.join(root, 'lib', 'relay.js'), 'utf8')
-  if (!relay.includes('workspaceId: scope.workspace?.id ?? workspaceOf(ctx, scope.sessionId)?.id ?? null')) {
-    throw new Error('the plan route no longer names the workspace of a session-scoped read')
+  if (!relay.includes("kind: 'plan-review'")) throw new Error('the plan review card is gone')
+  if (!relay.includes("const PLAN_REVIEW_ID = 'relay-plan-review'")) {
+    throw new Error('the review question lost its id')
   }
+  if (!relay.includes("decidedBy: 'review'")) throw new Error('a decision from the card is no longer recorded as one')
+  // The card is answered while the tool call waits — the platform's own shape for a
+  // review — so filing a plan must await it, and the wait belongs to the call's signal.
+  const at = relay.indexOf('name: TOOLS.plan')
+  const end = relay.indexOf('\n  ]\n', at)
+  const tool = relay.slice(at, end < 0 ? relay.length : end)
+  if (!tool.includes('await askPlanReview(ctx, deps, key, plan, exec)')) {
+    throw new Error('filing a plan no longer waits for the review card')
+  }
+  // The bar that showed the plan above the composer is retired: the card replaced it.
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  if (client.includes('maestro-planbar')) throw new Error('the retired plan bar is back in the client')
 })
 
 await ok('a successful save closes the relay window', () => {  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')

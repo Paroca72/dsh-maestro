@@ -72,7 +72,7 @@ in. The Host half gives every session of a workspace six tools:
 | `ask_session` | The same delivery, waiting for the answer within a timeout; on expiry it degrades to a pending answer instead of failing. |
 | `ask_sessions` | Fans out in one call: several siblings, each with its own task, delivered in parallel, and one result carrying every answer. A session still working when the timeout expires is reported as pending and answers later as a message. |
 | `peer_changes` | Reads the changed files recorded for another session's last completed turns, without waking it. |
-| `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask — reads the one in force, records the authorization the person gave in the conversation, or closes a plan. Until they authorize it, nothing the hub sends is delivered. |
+| `relay_plan` | Files the plan the workspace will follow — the person's request quoted, then one step per session to ask, and the person is asked to approve it with a review card in the conversation — reads the one in force, records an authorization given in words, or closes a plan. Until they authorize it, nothing the hub sends is delivered. |
 
 - A relay is delivered to a session that is **not open** by starting it first: the
   Harness session controller resolves *or resumes* the target, and the answer reports
@@ -118,10 +118,12 @@ in. The Host half gives every session of a workspace six tools:
   ahead — the hub records that with `relay_plan` action `approve`, and the plugin accepts
   it only when a message from the person really arrived after the plan was filed, which a
   relay never can — or by clicking *Approve* in the relay panel, which also refuses and
-  closes. A plan that is waiting announces itself above the composer of that workspace's
-  conversation, with *Approve*, *Refuse* and *Details*: the panel is opened from the
-  workspace row's context menu and never opens by itself. Until then every relay the hub
-  sends is refused, and the refusal says so instead of interrupting anyone. Once approved,
+  closes. Filing a plan asks the person through the platform's own review card — the same
+  surface `ask_user_question` uses — with *Approve* and *Refuse* in the conversation, and
+  the hub's turn waits on the answer: approving starts the work in that same turn, a reply
+  in the person's own words reaches the hub as their answer, and a dismissed card leaves
+  the plan filed and nothing running. Until then every relay the hub sends is refused, and
+  the refusal says so instead of interrupting anyone. Once approved,
   each relay names the step it serves
   (`step: <n>`), **a step is worth two relays**, and the plan as many as its steps
   allow; a relay outside the plan, or a step already spent, is refused and recorded.

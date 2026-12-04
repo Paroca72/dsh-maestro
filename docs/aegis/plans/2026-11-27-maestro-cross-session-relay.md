@@ -1017,3 +1017,42 @@ the page.
 **Limit declared.** The bar polls; it is not a push. Three open windows in one workspace
 would poll three times. A client service that pushes the plan event belongs to a later
 amendment, if the polling is ever felt.
+
+## Amendment 11 - the plan is reviewed by a card in the conversation (2026-12-04, version 0.9.0)
+
+**What the person said about Amendment 10.** "E' bruttissimo da vedere.. lol. Non si puo'
+avere la scelta nella chat come accade quando il modello ti propone delle scelte
+(direttamente in chat) prima di proseguire il task?" The bar above the composer worked - it
+was the seat that was wrong. The choice belongs where the model asks for choices.
+
+**What the platform already had.** `ctx.userQuestions` carries the platform's own review
+surface: `AskUserQuestionItem.intent` has a `{ kind: 'plan-review', approve, callId? }`
+variant, and `@deepseek-ai/dsh-client-ui-user-questions` presents it. Read from the
+installed source, not guessed: `@deepseek-ai/dsh-tool-ask-user/src/index.ts` calls
+`ctx.userQuestions.ask({ questions, agent: exec.agent, signal: exec.signal })` - no `wait`,
+no `callId` - and awaits it inside the tool call; `@deepseek-ai/dsh-plan-mode` does the same
+for `exit_plan_mode`, with the review intent and its own `exec.callId`. The
+`wait`/`attachWait` machinery belongs to the newer timed variant, which the default
+`tool-ask-user` row does not use.
+
+**The fix.** Filing a plan awaits `ctx.userQuestions.ask` inside the `relay_plan` call, with
+the review intent and the call's own abort signal: the card appears in the hub's
+conversation, the hub's turn waits on the click, and the tool result carries the decision
+back - so an approval starts the work in the same turn, with no notice, no second turn and
+no polling. An answer that is not the approve option is a refusal, and any words the person
+typed travel back to the hub in the tool result; a card that returns nothing naming the
+question is not a decision, so the plan stays `proposed` and no refusal is recorded in the
+person's name. A dismissal arrives as a failed ask and is treated the same way. Without a
+`userQuestions` channel the tool falls back to the words path of Amendment 9. `decidedBy`
+now records `review`, and the retired bar is asserted gone in the bundle check.
+
+**Verification.** Host 198/198 (were 192), bundle 14/14, `npm test` green. The new checks
+drive the card with a fake answerer: the question carries the review intent and the two
+labels; nothing is delivered while it is open; approving opens the plan and the relay runs;
+refusing carries the person's words back in the tool result; a dismissed ask leaves the plan
+filed and nothing running.
+
+**Limit declared.** The card is asked when a plan is filed, so a plan filed before this
+version has none: it is decided in the panel, or the hub files it again. The turn waits on
+the person, which is the platform's own behaviour for a review and for `ask_user_question` -
+cancelling the turn takes the card back.

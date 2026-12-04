@@ -6,6 +6,25 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.9.0] - 2026-12-04
+
+### Added
+
+- **The plan is reviewed with a card in the conversation.** Filing a plan with
+  `relay_plan` now asks the person through DeepSeek Harness's own review surface — the card
+  `ask_user_question` uses — with *Approve* and *Refuse*: the hub's turn waits on the
+  click, and the tool result carries the decision back, so approving starts the work in
+  the same turn. A reply in the person's own words is passed to the hub as their answer, a
+  dismissed card is not an approval and leaves the plan filed, and the card is bound to the
+  call's abort signal so cancelling the turn takes it back. A composition without the
+  user-questions channel falls back to the conversation: the person authorizes in words
+  and the hub records it.
+
+### Removed
+
+- The plan bar above the composer (0.8.0). It worked, and it was the wrong seat: the choice
+  belongs where the model asks for choices, not in a strip the person never asked for.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

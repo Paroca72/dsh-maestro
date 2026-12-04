@@ -172,6 +172,9 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
   const delivered = new Map()
   /** Messages delivered but not yet read by a turn: the host's own inbox queue. */
   const queued = new Map()
+  /** Questions the plugin asked the person, and the answerer that settles them. */
+  const askedQuestions = []
+  const answerQuestion = typeof options.userQuestions === 'function' ? options.userQuestions : null
   const workspaces = options.workspaces ?? []
   const titles = options.titles ?? new Map()
   const changes = options.changes ?? new Map()
@@ -269,6 +272,15 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
         }
       }
       if (name === 'workspaceChanges') return { summary: (id, seq) => changes.get(id + ':' + seq) }
+      if (name === 'userQuestions') {
+        if (answerQuestion === null) return undefined
+        return {
+          ask(request) {
+            askedQuestions.push(request)
+            return answerQuestion(request)
+          },
+        }
+      }
       return undefined
     },
     sessions: { get: (id) => sessions.get(id), list: () => [...sessions.values()] },
@@ -350,6 +362,7 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
     agents,
     registered,
     delivered,
+    askedQuestions,
     titles,
     changes,
     emit,
@@ -1492,7 +1505,7 @@ const filed = await planTool.execute({
 }, asPlanHub)
 check('the hub files a plan that quotes the person and names its steps',
   filed.ok === true && filed.state === 'proposed' && filed.steps === 2 && filed.budget === 4
-  && String(filed.note).includes('waiting for the person'), filed)
+  && String(filed.note).includes('review card'), filed)
 const whileProposed = await planTell.execute({ peer: planMember, task: 'status?', step: 1 }, asPlanHub)
 check('a filed plan authorizes nothing until the person approves it',
   whileProposed.ok === false && whileProposed.error === 'plan-waiting-approval', whileProposed)
@@ -1609,6 +1622,89 @@ const freeRelay = await planTell.execute({ peer: planMember, task: 'without a pl
 check('the panel turns the gate off for one workspace',
   openedGate.status === 200 && openedGate.body?.value?.settings?.planGate === false && freeRelay.ok === true,
   { settings: openedGate.body?.value?.settings, relay: freeRelay.error ?? freeRelay.relayId })
+
+// ------------------------------------------------ the plan review card in the chat
+// A filed plan puts DSH's own review card in the hub's conversation: the person answers
+// with a click, and the plugin records the outcome without the model in between.
+const reviewIds = [0, 1].map((n) => `session-2e71e00${n}-0000-0000-0000-000000000000`)
+const reviewWorkspace = { id: 'workspace-review', title: 'Review', path: root, sessionIds: reviewIds }
+const reviewStore = path.join(root, 'review-store')
+/** One answerer per asked question, in the order the plugin asked them. */
+const reviewAnswers = []
+const reviewHost = makeHost(reviewStore, 'workspace-write', {
+  workspaces: [reviewWorkspace],
+  userQuestions: () => new Promise((resolve, reject) => { reviewAnswers.push({ resolve, reject }) }),
+})
+plugin.apply(reviewHost.ctx, configFor('review', reviewStore, { relayPlanGate: true }))
+for (const id of reviewIds) {
+  reviewHost.sessions.set(id, sessionOf(id))
+  reviewHost.addAgent(id)
+  await reviewHost.emit('agent/created', { agent: reviewHost.agents.get(id), source: 'startup' })
+}
+const reviewHub = reviewIds[reviewIds.length - 1]
+const reviewMember = reviewIds[0]
+const asReviewHub = { agent: { id: reviewHub } }
+const reviewPlanTool = reviewHost.toolsOf(reviewHub).find((tool) => tool.name === 'relay_plan')
+const reviewTell = reviewHost.toolsOf(reviewHub).find((tool) => tool.name === 'tell_session')
+const reviewPlan = async () => {
+  const answer = await reviewHost.call('GET', relayModule.PLAN_ROUTE + '?workspaceId=workspace-review')
+  return answer.body?.value?.plan
+}
+reviewHost.sessions.get(reviewHub).append('user/message', {
+  id: 'person-asked-review',
+  role: 'user',
+  content: [{ type: 'text', text: 'coordinate the two apps' }],
+  source: { kind: 'user', rpcId: 'rpc-review' },
+})
+const reviewFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  steps: [{ peer: reviewMember, ask: 'the API list, please' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 1)
+const reviewQuestion = reviewHost.askedQuestions[0]?.questions?.[0]
+check('filing a plan asks the person with a review card in the conversation',
+  reviewQuestion?.intent?.kind === 'plan-review'
+  && reviewQuestion?.options?.map((option) => option.label).join(',') === 'Approve,Refuse'
+  && String(reviewQuestion?.detail).includes('the API list, please'),
+  reviewQuestion)
+const whileReviewing = await reviewTell.execute({ peer: reviewMember, task: 'status?', step: 1 }, asReviewHub)
+check('a plan under review delivers nothing yet',
+  whileReviewing.ok === false && whileReviewing.error === 'plan-waiting-approval', whileReviewing)
+// The person clicks Approve, and the call that asked for the review returns the decision.
+reviewAnswers[0].resolve({ answers: [{ id: 'relay-plan-review', selected: ['Approve'] }] })
+const approvedCard = await reviewFiled
+check('approving the card opens the plan and tells the hub in the same turn',
+  approvedCard.ok === true && approvedCard.state === 'approved'
+  && String(approvedCard.note).includes('Approved by the person')
+  && (await reviewPlan())?.decidedBy === 'review',
+  { card: approvedCard.state, plan: (await reviewPlan())?.decidedBy })
+const afterCard = await reviewTell.execute({ peer: reviewMember, task: 'status?', step: 1 }, asReviewHub)
+check('the relay the card authorized runs', afterCard.ok === true, afterCard)
+// A second plan, refused from the card, and a note with it.
+const secondFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  steps: [{ peer: reviewMember, ask: 'the API list, please' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 2)
+reviewAnswers[1].resolve({ answers: [{ id: 'relay-plan-review', selected: ['Refuse'], custom: 'first ask them what they already have' }] })
+const refusedCard = await secondFiled
+check('refusing the card carries the person\'s words back to the hub',
+  refusedCard.ok === true && refusedCard.state === 'rejected'
+  && String(refusedCard.note).includes('first ask them what they already have')
+  && (await reviewPlan())?.state === 'rejected',
+  { card: refusedCard.state, plan: (await reviewPlan())?.state })
+// A dismissed card is not an approval: the platform reports it as a failed ask, and the
+// plan stays filed with nothing running.
+const thirdFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  steps: [{ peer: reviewMember, ask: 'the API list, please' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 3)
+reviewAnswers[2].reject(new Error('ASK_CANCELLED'))
+const dismissedCard = await thirdFiled
+check('a dismissed review authorizes nothing',
+  dismissedCard.ok === true && dismissedCard.state === 'proposed'
+  && (await reviewPlan())?.state === 'proposed', { card: dismissedCard.state, plan: (await reviewPlan())?.state })
 
 // ------------------------------------------------------------------ cleanup
 for (const dispose of [
