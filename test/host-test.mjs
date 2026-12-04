@@ -604,7 +604,7 @@ check('the adopted session is reachable by the route',
 // what it can and cannot do instead of failing silently.
 const relayModule = await import(pathToFileURL(path.join(bundle, 'lib', 'relay.js')).href)
 const relaySender = 'session-99999999-8888-7777-6666-555555555555'
-const built = await relayModule.buildRelayMessage(relaySender, 'allinea il BOT MT5 alle ultime modifiche')
+const built = await relayModule.buildRelayMessage(relaySender, 'align the MT5 bot with the latest changes')
 check('the relay message is a user message', built.message.role === 'user', built.message.role)
 check('the relay message is identified and frozen',
   typeof built.message.id === 'string' && built.message.id.length > 0 && Object.isFrozen(built.message))
@@ -613,7 +613,7 @@ check('the relay message carries the agent-message relay attribution',
   && built.message.source.senderSessionId === relaySender, built.message.source)
 check('the relay text reaches the model',
   Array.isArray(built.message.content) && built.message.content[0]?.type === 'text'
-  && String(built.message.content[0].text).includes('allinea il BOT MT5'))
+  && String(built.message.content[0].text).includes('align the MT5 bot'))
 check('outside the Loader the literal fallback reports itself',
   built.factoryMode === 'literal-fallback', built.factoryMode)
 check('the factory mode is readable for a probe',
@@ -676,7 +676,7 @@ check('with nothing configured, the hub is the first session created',
   && peerListing.peers.find((peer) => peer.hub === true)?.sessionId === forkId,
   peerListing.peers.filter((peer) => peer.hub === true))
 
-const told = await tellTool.execute({ peer: 'cTrader', task: 'allinea il BOT MT5 alle ultime modifiche' }, asA)
+const told = await tellTool.execute({ peer: 'cTrader', task: 'align the MT5 bot with the latest changes' }, asA)
 check('tell_session delivers to the peer named by its title',
   told.ok === true && told.relayId === 1 && told.target === peerIds[1] && told.hop === 1
   && told.woken === false, told)
@@ -684,7 +684,7 @@ const relayed = peerHost.inboxOf(peerIds[1])
 check('the target received exactly one relayed message', relayed.length === 1, relayed.length)
 check('the relayed message carries the envelope, the task and the closing rule',
   String(relayed[0]?.content?.[0]?.text).includes('relay #1')
-  && String(relayed[0]?.content?.[0]?.text).includes('allinea il BOT MT5')
+  && String(relayed[0]?.content?.[0]?.text).includes('align the MT5 bot')
   && String(relayed[0]?.content?.[0]?.text).includes('delivered back to it automatically'),
   String(relayed[0]?.content?.[0]?.text).slice(0, 240))
 check('the relayed message is attributed to the sender, not to the person',
@@ -694,11 +694,11 @@ check('the relayed message is attributed to the sender, not to the person',
 const ambiguous = await tellTool.execute({ peer: 'Bot', task: 'x' }, asA)
 check('an ambiguous name is refused with its candidates',
   ambiguous.ok === false && ambiguous.error === 'peer-ambiguous' && ambiguous.candidates?.length === 2, ambiguous)
-const unknown = await tellTool.execute({ peer: 'inesistente', task: 'x' }, asA)
+const unknown = await tellTool.execute({ peer: 'nonexistent', task: 'x' }, asA)
 check('an unknown name is refused with the available peers',
   unknown.ok === false && unknown.error === 'peer-unknown' && unknown.available?.length === 6, unknown)
 // The point of delegating: a sibling that is not open yet is started, not refused.
-const closedTell = await tellTool.execute({ peer: forkId, task: 'allinea i parametri' }, asA)
+const closedTell = await tellTool.execute({ peer: forkId, task: 'align the parameters' }, asA)
 check('a sibling that is not open is started and receives the relay',
   closedTell.ok === true && closedTell.target === forkId && closedTell.woken === true, closedTell)
 check('the started sibling was wired as a live session',
@@ -714,7 +714,7 @@ check('a subagent session is refused as unaddressable',
 const selfTell = await tellTool.execute({ peer: 'cTrader', task: 'x' }, asB)
 check('a session cannot relay to itself by its own name',
   selfTell.ok === false && selfTell.error === 'relay-self', selfTell)
-const back = await tellTool.execute({ peer: peerIds[0], task: 'rispondi' }, asB)
+const back = await tellTool.execute({ peer: peerIds[0], task: 'reply' }, asB)
 check('a chain may not revisit the session it came from',
   back.ok === false && back.error === 'relay-cycle', back)
 
@@ -727,7 +727,7 @@ peerHost.changes.set(peerIds[0] + ':' + ownChange.seq, {
   deleted: 3,
   files: [{ display: 'Bot.cs' }, { display: 'Config.json' }],
 })
-const withEvidence = await tellTool.execute({ peer: 'Web server', task: 'aggiungi una API', attach_changes: true }, asA)
+const withEvidence = await tellTool.execute({ peer: 'Web server', task: 'add an API', attach_changes: true }, asA)
 check('attach_changes is reported on the receipt',
   withEvidence.ok === true && withEvidence.evidenceAttached === true, withEvidence)
 check('the attached evidence reaches the target',
@@ -739,7 +739,7 @@ await peerHost.advance(peerIds[1], 'turn/start', { turn: 7 })
 await peerHost.advance(peerIds[1], 'assistant/message', {
   turn: 7,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'Ho allineato MT5 alle ultime modifiche.' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'I aligned MT5 with the latest changes.' }] },
 })
 await peerHost.advance(peerIds[1], 'turn/end', { turn: 7, reason: { kind: 'completed' } })
 await waitFor(() => peerHost.inboxOf(peerIds[0]).length >= 1)
@@ -748,11 +748,11 @@ check('the answer comes back to the sender as a relay',
   answers.length === 1 && answers[0]?.source?.kind === 'agent-message'
   && answers[0]?.source?.senderSessionId === peerIds[1], answers.map((message) => message.source))
 check('the answer carries the closing text of that turn and names the relay',
-  String(answers[0]?.content?.[0]?.text).includes('Ho allineato MT5')
+  String(answers[0]?.content?.[0]?.text).includes('I aligned MT5')
   && String(answers[0]?.content?.[0]?.text).includes('relay #1'),
   String(answers[0]?.content?.[0]?.text).slice(0, 200))
 
-const asking = askTool.execute({ peer: 'Web server', task: 'serve una nuova API: dammi il payload', timeout_seconds: 20 }, asA)
+const asking = askTool.execute({ peer: 'Web server', task: 'a new API is needed: give me the payload', timeout_seconds: 20 }, asA)
 // The delivery commits asynchronously; let it land before driving the target's
 // turn, so the request is really inside the turn that answers it.
 await new Promise((resolve) => setTimeout(resolve, 20))
@@ -762,14 +762,14 @@ await peerHost.advance(peerIds[2], 'turn/start', { turn: 3 })
 await peerHost.advance(peerIds[2], 'assistant/message', {
   turn: 3,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'Elenco delle modifiche ricevuto.' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Change list received.' }] },
 })
 await peerHost.advance(peerIds[2], 'turn/end', { turn: 3, reason: { kind: 'completed' } })
 await peerHost.advance(peerIds[2], 'turn/start', { turn: 4 })
 await peerHost.advance(peerIds[2], 'assistant/message', {
   turn: 4,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'Ecco il payload: POST /api/orders' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Here is the payload: POST /api/orders' }] },
 })
 await peerHost.advance(peerIds[2], 'turn/end', { turn: 4, reason: { kind: 'completed' } })
 const answered = await asking
@@ -780,7 +780,7 @@ await waitFor(() => peerHost.inboxOf(peerIds[0]).length >= 3)
 check('every answer reached the sender', peerHost.inboxOf(peerIds[0]).length === 3, peerHost.inboxOf(peerIds[0]).length)
 
 const timeoutStart = Date.now()
-const timedOut = await askTool.execute({ peer: peerIds[3], task: 'domanda senza risposta', timeout_seconds: 5 }, asA)
+const timedOut = await askTool.execute({ peer: peerIds[3], task: 'question with no answer', timeout_seconds: 5 }, asA)
 check('ask_session degrades to pending when the timeout expires',
   timedOut.ok === true && timedOut.status === 'pending' && Date.now() - timeoutStart >= 4_500,
   { ...timedOut, elapsed: Date.now() - timeoutStart })
@@ -802,7 +802,7 @@ const askManyTool = fanTools.find((tool) => tool.name === 'ask_sessions')
 const asFan = { agent: { id: fanIds[0] } }
 const targets = fanIds.slice(1)
 const batch = askManyTool.execute({
-  requests: targets.map((id, index) => ({ peer: id, task: `controlla la app ${index}` })),
+  requests: targets.map((id, index) => ({ peer: id, task: `check app ${index}` })),
   timeout_seconds: 20,
 }, asFan)
 // Nothing has answered, and no turn has been driven: every target must already
@@ -813,7 +813,7 @@ check('ask_sessions delivers to every session before it waits for any answer',
   targets.every((id) => fanHost.inboxOf(id).length === 1),
   targets.map((id) => fanHost.inboxOf(id).length))
 check('each request carries its own task',
-  targets.every((id, index) => String(fanHost.inboxOf(id)[0]?.content?.[0]?.text).includes(`controlla la app ${index}`)),
+  targets.every((id, index) => String(fanHost.inboxOf(id)[0]?.content?.[0]?.text).includes(`check app ${index}`)),
   targets.map((id) => String(fanHost.inboxOf(id)[0]?.content?.[0]?.text).slice(0, 120)))
 for (const [index, id] of targets.entries()) {
   const turn = 40 + index
@@ -821,7 +821,7 @@ for (const [index, id] of targets.entries()) {
   await fanHost.advance(id, 'assistant/message', {
     turn,
     step: 1,
-    message: { role: 'assistant', content: [{ type: 'text', text: `esito ${index}` }] },
+    message: { role: 'assistant', content: [{ type: 'text', text: `outcome ${index}` }] },
   })
   await fanHost.advance(id, 'turn/end', { turn, reason: { kind: 'completed' } })
 }
@@ -829,7 +829,7 @@ const fanResult = await batch
 check('ask_sessions returns one answered entry per session, in the order it asked',
   fanResult.ok === true && fanResult.answered === 3 && fanResult.pending === 0 && fanResult.refused === 0
   && fanResult.results.every((entry, index) => entry.status === 'answered'
-    && String(entry.answer).includes(`esito ${index}`)
+    && String(entry.answer).includes(`outcome ${index}`)
     && entry.peer === targets[index] && entry.relayId > 0),
   fanResult.results)
 let fanLedger = await fanHost.call('GET', relayModule.LEDGER_ROUTE + '?sessionId=' + fanIds[0])
@@ -845,7 +845,7 @@ check('a fan-out is recorded once per target',
 
 // A name the hub got wrong must not take the rest of the fan-out down with it.
 const mixed = askManyTool.execute({
-  requests: [{ peer: 'nessuna-sessione', task: 'x' }, { peer: targets[0], task: 'secondo giro' }],
+  requests: [{ peer: 'no-session', task: 'x' }, { peer: targets[0], task: 'second round' }],
   timeout_seconds: 20,
 }, asFan)
 await waitFor(() => fanHost.inboxOf(targets[0]).length === 2)
@@ -853,7 +853,7 @@ await fanHost.advance(targets[0], 'turn/start', { turn: 50 })
 await fanHost.advance(targets[0], 'assistant/message', {
   turn: 50,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'secondo esito' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'second outcome' }] },
 })
 await fanHost.advance(targets[0], 'turn/end', { turn: 50, reason: { kind: 'completed' } })
 const mixedResult = await mixed
@@ -861,7 +861,7 @@ check('a refused target is reported on its own entry, and the rest of the batch 
   mixedResult.ok === true && mixedResult.refused === 1 && mixedResult.answered === 1
   && mixedResult.results[0]?.status === 'refused' && mixedResult.results[0]?.error === 'peer-unknown'
   && mixedResult.results[0]?.hint !== undefined && mixedResult.results[0]?.available?.length === 3
-  && String(mixedResult.results[1]?.answer).includes('secondo esito'),
+  && String(mixedResult.results[1]?.answer).includes('second outcome'),
   mixedResult.results)
 
 const fanTooWide = await askManyTool.execute({
@@ -890,8 +890,8 @@ for (const id of guardIds) {
 }
 const guardAsk = guardHost.toolsOf(guardIds[0]).find((tool) => tool.name === 'ask_session')
 const guardSender = { agent: { id: guardIds[0] } }
-const firstDelivery = guardAsk.execute({ peer: guardIds[1], task: 'primo', timeout_seconds: 5 }, guardSender)
-const secondDelivery = guardAsk.execute({ peer: guardIds[2], task: 'secondo', timeout_seconds: 5 }, guardSender)
+const firstDelivery = guardAsk.execute({ peer: guardIds[1], task: 'first', timeout_seconds: 5 }, guardSender)
+const secondDelivery = guardAsk.execute({ peer: guardIds[2], task: 'second', timeout_seconds: 5 }, guardSender)
 await waitFor(() => guardIds.slice(1).some((id) => guardHost.inboxOf(id).length === 1))
 // Answer whichever delivery took the slot, so the guard is not paid as a timeout.
 for (const id of guardIds.slice(1)) {
@@ -900,7 +900,7 @@ for (const id of guardIds.slice(1)) {
   await guardHost.advance(id, 'assistant/message', {
     turn: 1,
     step: 1,
-    message: { role: 'assistant', content: [{ type: 'text', text: 'fatto' }] },
+    message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] },
   })
   await guardHost.advance(id, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
 }
@@ -930,7 +930,7 @@ await raceHost.advance(raceIds[1], 'turn/start', { turn: 1 })
 await raceHost.advance(raceIds[1], 'assistant/message', {
   turn: 1,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'primo turno: nessun mandato dichiarato' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'first turn: no mandate declared' }] },
 })
 await raceHost.advance(raceIds[1], 'turn/end', { turn: 1, reason: { kind: 'completed' } })
 const plainFollowup = raceHost.agents.get(raceIds[1]).followup
@@ -941,22 +941,22 @@ raceHost.agents.get(raceIds[1]).followup = (message) => {
     type: 'assistant/message',
     seq: raceHost.sessions.get(raceIds[1]).seq,
     time: Date.now(),
-    data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'primo turno: nessun mandato dichiarato' }] } },
+    data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'first turn: no mandate declared' }] } },
   })
 }
 const raceAsk = raceHost.toolsOf(raceIds[0]).find((tool) => tool.name === 'ask_session')
-const raceFlight = raceAsk.execute({ peer: raceIds[1], task: 'qual e il tuo mandato?', timeout_seconds: 20 }, { agent: { id: raceIds[0] } })
+const raceFlight = raceAsk.execute({ peer: raceIds[1], task: 'what is your mandate?', timeout_seconds: 20 }, { agent: { id: raceIds[0] } })
 await waitFor(() => raceHost.inboxOf(raceIds[1]).length === 1)
 await raceHost.advance(raceIds[1], 'turn/start', { turn: 2 })
 await raceHost.advance(raceIds[1], 'assistant/message', {
   turn: 2,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'il mandato vero: costruire il client Windows' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'the real mandate: build the Windows client' }] },
 })
 await raceHost.advance(raceIds[1], 'turn/end', { turn: 2, reason: { kind: 'completed' } })
 const raceAnswer = await raceFlight
 check('a relay is answered by the turn that claimed it, not by the session first turn',
-  String(raceAnswer.answer).includes('il mandato vero') && !String(raceAnswer.answer).includes('nessun mandato dichiarato'),
+  String(raceAnswer.answer).includes('the real mandate') && !String(raceAnswer.answer).includes('no mandate declared'),
   raceAnswer)
 
 // The production case, taken from the log of the "SC AI AutoTrader" workspace: three
@@ -980,9 +980,9 @@ await queueHost.advance(queueIds[0], 'turn/start', { turn: 3 })
 await queueHost.advance(queueIds[0], 'assistant/message', {
   turn: 3,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'lavoro in corso' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'work in progress' }] },
 })
-const queuedAsks = ['primo', 'secondo', 'STOP'].map((task) =>
+const queuedAsks = ['first', 'second', 'STOP'].map((task) =>
   queueHost.toolsOf(queueIds[1]).find((tool) => tool.name === 'ask_session')
     .execute({ peer: queueIds[0], task, timeout_seconds: 20 }, { agent: { id: queueIds[1] } }))
 await waitFor(() => queueHost.inboxOf(queueIds[0]).length === 3)
@@ -994,17 +994,17 @@ for (const turn of [4, 5, 6]) {
   await queueHost.advance(queueIds[0], 'assistant/message', {
     turn,
     step: 1,
-    message: { role: 'assistant', content: [{ type: 'text', text: 'risposta ' + turn }] },
+    message: { role: 'assistant', content: [{ type: 'text', text: 'answer ' + turn }] },
   })
   await queueHost.advance(queueIds[0], 'turn/end', { turn, reason: { kind: 'completed' } })
 }
 const queueAnswers = (await Promise.all(queuedAsks)).map((outcome) => String(outcome.answer).trim())
 check('three requests queued behind one running turn are answered one turn each',
   new Set(queueAnswers).size === 3
-  && [4, 5, 6].every((turn) => queueAnswers.some((text) => text.includes('risposta ' + turn))),
+  && [4, 5, 6].every((turn) => queueAnswers.some((text) => text.includes('answer ' + turn))),
   queueAnswers.map((text) => text.slice(0, 60)))
 check('a queued order is never settled with the answer of the turn before it',
-  queueAnswers.filter((text) => text.includes('lavoro in corso')).length === 0,
+  queueAnswers.filter((text) => text.includes('work in progress')).length === 0,
   queueAnswers.map((text) => text.slice(0, 60)))
 
 // ----------------------------------------------- routing closed through the hub
@@ -1024,7 +1024,7 @@ for (const id of closedIds) {
 const closedHub = closedIds[closedIds.length - 1]
 const closedTellTool = closedHost.toolsOf(closedIds[0]).find((tool) => tool.name === 'tell_session')
 const asMember = { agent: { id: closedIds[0] } }
-const bypass = await closedTellTool.execute({ peer: closedIds[1], task: 'parlami senza passare dall hub' }, asMember)
+const bypass = await closedTellTool.execute({ peer: closedIds[1], task: 'talk to me without going through the hub' }, asMember)
 check('with the routing closed, a relay between two members is refused',
   bypass.ok === false && bypass.error === 'not-through-hub'
   && String(bypass.hint).includes('hub') && closedHost.inboxOf(closedIds[1]).length === 0, bypass)
@@ -1037,12 +1037,12 @@ const refusedEntry = closedLedger.body?.value?.relays?.[0]
 check('the refused attempt is recorded for the panel, and nobody was interrupted',
   refusedEntry?.state === 'refused' && refusedEntry?.reason === 'not-through-hub'
   && refusedEntry?.from === closedIds[0] && refusedEntry?.to === closedIds[1]
-  && String(refusedEntry?.task).includes('senza passare dall hub'), refusedEntry)
-const memberToHub = await closedTellTool.execute({ peer: closedIds[2], task: 'riferisci all hub' }, asMember)
+  && String(refusedEntry?.task).includes('without going through the hub'), refusedEntry)
+const memberToHub = await closedTellTool.execute({ peer: closedIds[2], task: 'report to the hub' }, asMember)
 check('a member may address the hub',
   memberToHub.ok === true && closedHost.inboxOf(closedIds[2]).length === 1, memberToHub)
 const hubToMember = await closedHost.toolsOf(closedHub).find((tool) => tool.name === 'tell_session')
-  .execute({ peer: closedIds[1], task: 'istruzione del hub' }, { agent: { id: closedHub } })
+  .execute({ peer: closedIds[1], task: 'instruction from the hub' }, { agent: { id: closedHub } })
 check('the hub may address any session',
   hubToMember.ok === true && closedHost.inboxOf(closedIds[1]).length === 1, hubToMember)
 const closedNotices = peerNotices(closedHost)
@@ -1068,7 +1068,7 @@ const closedFile = JSON.parse(fs.readFileSync(path.join(root, 'closed-relay.json
   .workspaces['workspace:workspace-closed']
 check('the workspace switch is durable on disk',
   closedFile?.settings?.hubOnly === false && closedFile?.settings?.maxHops === 2, closedFile?.settings)
-const directRelay = await closedTellTool.execute({ peer: closedIds[1], task: 'ora possiamo parlare' }, asMember)
+const directRelay = await closedTellTool.execute({ peer: closedIds[1], task: 'now we can talk' }, asMember)
 check('with that workspace open, two members may address each other',
   directRelay.ok === true && closedHost.inboxOf(closedIds[1]).length === 2, directRelay)
 const clearedRouting = await closedHost.call('PUT', relayModule.CONFIG_ROUTE, {
@@ -1082,7 +1082,7 @@ const closedAgain = await closedHost.call('GET', relayModule.CONFIG_ROUTE + '?wo
 check('the panel is told the routing that applies, and the deployment default',
   closedAgain.body?.value?.settings?.hubOnly === true && closedAgain.body?.value?.defaults?.hubOnly === true,
   closedAgain.body?.value?.settings)
-const refusedAgain = await closedTellTool.execute({ peer: closedIds[1], task: 'di nuovo diretto' }, asMember)
+const refusedAgain = await closedTellTool.execute({ peer: closedIds[1], task: 'direct again' }, asMember)
 check('with the switch cleared, the deployment default closes the routing again',
   refusedAgain.ok === false && refusedAgain.error === 'not-through-hub', refusedAgain)
 const notASwitch = await closedHost.call('PUT', relayModule.CONFIG_ROUTE, {
@@ -1122,7 +1122,7 @@ for (const id of hopIds) {
   await hopHost.emit('agent/created', { agent: hopHost.agents.get(id), source: 'startup' })
 }
 const hopTell = hopHost.toolsOf(hopIds[0]).find((tool) => tool.name === 'tell_session')
-const hop = (from, to) => hopTell.execute({ peer: to, task: 'catena' }, { agent: { id: from } })
+const hop = (from, to) => hopTell.execute({ peer: to, task: 'chain' }, { agent: { id: from } })
 const hopOne = await hop(hopIds[0], hopIds[1])
 const hopTwo = await hop(hopIds[1], hopIds[2])
 const hopThree = await hop(hopIds[2], hopIds[3])
@@ -1246,7 +1246,7 @@ check('the ledger records every relay with its outcome',
   ledger.status === 200 && ledger.body?.value?.relays?.length >= 4, ledger.body?.value?.relays)
 check('an answered relay keeps the closing text and the turn',
   ledger.body?.value?.relays?.some((entry) => entry.state === 'answered'
-    && String(entry.text).includes('Ho allineato MT5')),
+    && String(entry.text).includes('I aligned MT5')),
   ledger.body?.value?.relays?.filter((entry) => entry.state === 'answered'))
 check('a relay still waiting is recorded as waiting',
   ledger.body?.value?.relays?.some((entry) => entry.state === 'waiting'),
@@ -1320,7 +1320,7 @@ fs.writeFileSync(recoveryFile, JSON.stringify({
       hub: null,
       // Left by the version that still kept a per-session label map: the store
       // must load this file anyway, and drop the retired field on its next write.
-      labels: { [recoveryFrom]: { name: 'Vecchio nome', role: 'ruolo ritirato' } },
+      labels: { [recoveryFrom]: { name: 'Old name', role: 'retired role' } },
       settings: {},
       relays: [{
         relayId: 7,
@@ -1328,7 +1328,7 @@ fs.writeFileSync(recoveryFile, JSON.stringify({
         to: recoveryTo,
         state: 'waiting',
         at: Date.now(),
-        task: 'lavoro interrotto',
+        task: 'work interrupted',
         messageId: 'message-recovered',
         insertedSeq: 1,
         chain: ['c3d4e5f6-0000'],
@@ -1341,11 +1341,11 @@ const recoveryHost = makeHost(path.join(root, 'recovery-store.json'), 'workspace
 const recoverySession = sessionOf(recoveryTo)
 recoverySession.append('agent/inbox/spliced', { 'next-turn': [{ id: 'message-recovered' }] })
 recoverySession.append('turn/start', { turn: 5 })
-recoverySession.append('user/message', { id: 'message-recovered', role: 'user', content: [{ type: 'text', text: 'lavoro interrotto' }] })
+recoverySession.append('user/message', { id: 'message-recovered', role: 'user', content: [{ type: 'text', text: 'work interrupted' }] })
 recoverySession.append('assistant/message', {
   turn: 5,
   step: 1,
-  message: { role: 'assistant', content: [{ type: 'text', text: 'Avevo finito prima del riavvio.' }] },
+  message: { role: 'assistant', content: [{ type: 'text', text: 'I had finished before the restart.' }] },
 })
 recoverySession.append('turn/end', { turn: 5, reason: { kind: 'completed' } })
 recoveryHost.sessions.set(recoveryFrom, sessionOf(recoveryFrom))
@@ -1357,7 +1357,7 @@ plugin.apply(recoveryHost.ctx, {
 })
 await waitFor(() => recoveryHost.inboxOf(recoveryFrom).length >= 1)
 check('a relay left waiting is answered from the durable log after a restart',
-  String(recoveryHost.inboxOf(recoveryFrom)[0]?.content?.[0]?.text).includes('Avevo finito prima del riavvio'),
+  String(recoveryHost.inboxOf(recoveryFrom)[0]?.content?.[0]?.text).includes('I had finished before the restart'),
   recoveryHost.inboxOf(recoveryFrom).map((message) => String(message.content?.[0]?.text).slice(0, 90)))
 // The answer is delivered before the ledger write, which is fire-and-forget by
 // design: wait for the settled file instead of reading it once, so a slow write
@@ -1389,7 +1389,7 @@ fs.writeFileSync(orphanFile, JSON.stringify({
         to: recoveryTo,
         state: 'waiting',
         at: Date.now(),
-        task: 'richiesta senza posizione',
+        task: 'request with no position',
         messageId: 'message-orphan',
         chain: ['c3d4e5f6-0000'],
         hops: 1,
@@ -1447,7 +1447,7 @@ const planLedger = async () => {
   return answer.body?.value?.relays ?? []
 }
 /** Drive one session's turns, the way a working session produces them. */
-const planTurns = async (id, first, count, text = 'fatto') => {
+const planTurns = async (id, first, count, text = 'done') => {
   for (let index = 0; index < count; index += 1) {
     const turn = first + index
     await planHost.advance(id, 'turn/start', { turn })
@@ -1463,10 +1463,10 @@ check('the plan tool is registered in every agent scope, the members included',
 planHost.sessions.get(planHub).append('user/message', {
   id: 'person-asked-1',
   role: 'user',
-  content: [{ type: 'text', text: 'Chiedi a tutti se il bot sta funzionando' }],
+  content: [{ type: 'text', text: 'Ask everyone whether the bot is working' }],
   source: { kind: 'user', rpcId: 'rpc-1' },
 })
-const beforePlan = await planTell.execute({ peer: planMember, task: 'stato?' }, asPlanHub)
+const beforePlan = await planTell.execute({ peer: planMember, task: 'status?' }, asPlanHub)
 check('with no approved plan the hub may not ask anyone anything',
   beforePlan.ok === false && beforePlan.error === 'plan-required'
   && String(beforePlan.hint).includes('relay_plan') && planHost.inboxOf(planMember).length === 0, beforePlan)
@@ -1477,23 +1477,23 @@ check('the refusal is recorded for the panel, and nobody was woken',
 // A member may still talk to the hub with no plan in force: that is how work reaches
 // the person, and it is the hub that files the plan.
 const memberReport = await planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
-  .execute({ peer: planHub, task: 'riferisco io' }, { agent: { id: planReporter } })
+  .execute({ peer: planHub, task: 'I report it' }, { agent: { id: planReporter } })
 check('a member may still report to the hub while no plan is in force',
   memberReport.ok === true && planHost.inboxOf(planHub).length === 1, memberReport)
 // The hub reads it, which closes that relay and frees its slot for the plan below.
-await planTurns(planHub, 60, 1, 'letto')
+await planTurns(planHub, 60, 1, 'read')
 await new Promise((resolve) => setTimeout(resolve, 150))
 const filed = await planTool.execute({
-  request: 'Chiedi a tutti se il bot sta funzionando',
+  request: 'Ask everyone whether the bot is working',
   steps: [
-    { peer: planMember, ask: 'il bot MT5 risponde?' },
-    { peer: planIds[1], ask: 'il bot cTrader risponde?' },
+    { peer: planMember, ask: 'is the MT5 bot responding?' },
+    { peer: planIds[1], ask: 'is the cTrader bot responding?' },
   ],
 }, asPlanHub)
 check('the hub files a plan that quotes the person and names its steps',
   filed.ok === true && filed.state === 'proposed' && filed.steps === 2 && filed.budget === 4
   && String(filed.note).includes('waiting for the person'), filed)
-const whileProposed = await planTell.execute({ peer: planMember, task: 'stato?', step: 1 }, asPlanHub)
+const whileProposed = await planTell.execute({ peer: planMember, task: 'status?', step: 1 }, asPlanHub)
 check('a filed plan authorizes nothing until the person approves it',
   whileProposed.ok === false && whileProposed.error === 'plan-waiting-approval', whileProposed)
 // A member's relay does not serve a step, so it is not the hub's problem to file one.
@@ -1517,52 +1517,52 @@ const wrongPlan = await planHost.call('POST', relayModule.PLAN_ROUTE, {
 })
 check('a decision about another plan is refused instead of applied',
   wrongPlan.status === 409 && wrongPlan.body?.error?.code === 'plan-changed', wrongPlan)
-const stepOne = await planTell.execute({ peer: planMember, task: 'stato?', step: 1 }, asPlanHub)
+const stepOne = await planTell.execute({ peer: planMember, task: 'status?', step: 1 }, asPlanHub)
 check('an approved plan opens the relay, and the relay names its step',
   stepOne.ok === true && Number.isSafeInteger(stepOne.relayId) && planHost.inboxOf(planMember).length === 1, stepOne)
-const offPlan = await planTell.execute({ peer: planMember, task: 'altra cosa', step: 3 }, asPlanHub)
+const offPlan = await planTell.execute({ peer: planMember, task: 'something else', step: 3 }, asPlanHub)
 check('a relay outside the plan is refused, and the refusal lists the steps',
   offPlan.ok === false && offPlan.error === 'plan-step-unknown' && String(offPlan.detail).includes('1:'), offPlan)
-const noStep = await planTell.execute({ peer: planMember, task: 'altra cosa' }, asPlanHub)
+const noStep = await planTell.execute({ peer: planMember, task: 'something else' }, asPlanHub)
 check('a relay with no step is refused while a plan is in force',
   noStep.ok === false && noStep.error === 'plan-step-missing', noStep)
-const stepOneAgain = await planTell.execute({ peer: planMember, task: 'replica', step: 1 }, asPlanHub)
-const stepOneTooMany = await planTell.execute({ peer: planMember, task: 'ancora', step: 1 }, asPlanHub)
+const stepOneAgain = await planTell.execute({ peer: planMember, task: 'reply', step: 1 }, asPlanHub)
+const stepOneTooMany = await planTell.execute({ peer: planMember, task: 'again', step: 1 }, asPlanHub)
 check('one step is worth two relays, and then it is spent',
   stepOneAgain.ok === true && stepOneTooMany.ok === false && stepOneTooMany.error === 'plan-step-spent',
   { second: stepOneAgain.ok, third: stepOneTooMany.error })
-const stepTwoFirst = await planTell.execute({ peer: planIds[1], task: 'stato?', step: 2 }, asPlanHub)
-const stepTwoSecond = await planTell.execute({ peer: planIds[1], task: 'replica', step: 2 }, asPlanHub)
+const stepTwoFirst = await planTell.execute({ peer: planIds[1], task: 'status?', step: 2 }, asPlanHub)
+const stepTwoSecond = await planTell.execute({ peer: planIds[1], task: 'reply', step: 2 }, asPlanHub)
 check('the second step spends the rest of the budget',
   stepTwoFirst.ok === true && stepTwoSecond.ok === true,
   { first: stepTwoFirst.error, second: stepTwoSecond.error })
 const memberOverBudget = await planHost.toolsOf(planReporter).find((tool) => tool.name === 'tell_session')
-  .execute({ peer: planHub, task: 'ancora una domanda' }, { agent: { id: planReporter } })
+  .execute({ peer: planHub, task: 'one more question' }, { agent: { id: planReporter } })
 check('a spent plan stops the members too, not only the hub',
   memberOverBudget.ok === false && memberOverBudget.error === 'plan-exhausted', memberOverBudget)
 // The person speaks again: the plan answered the previous request, so it dies with it.
 planHost.sessions.get(planHub).append('user/message', {
   id: 'person-asked-2',
   role: 'user',
-  content: [{ type: 'text', text: 'Allora?' }],
+  content: [{ type: 'text', text: 'And then?' }],
   source: { kind: 'user', rpcId: 'rpc-2' },
 })
-const afterNewWord = await planTell.execute({ peer: planMember, task: 'rispondi', step: 1 }, asPlanHub)
+const afterNewWord = await planTell.execute({ peer: planMember, task: 'reply', step: 1 }, asPlanHub)
 check('a plan does not survive the next thing the person says',
   afterNewWord.ok === false && afterNewWord.error === 'plan-stale', afterNewWord)
 await new Promise((resolve) => setTimeout(resolve, 250))
 check('the superseded plan is closed, not left authorizing work',
   (await planOf())?.plan?.state === 'closed', (await planOf())?.plan?.state)
 const refiled = await planTool.execute({
-  request: 'Allora?',
-  steps: [{ peer: planMember, ask: 'stato?' }],
+  request: 'And then?',
+  steps: [{ peer: planMember, ask: 'status?' }],
 }, asPlanHub)
 check('the next plan is filed against the new request, with a new id',
   refiled.ok === true && refiled.planId === filed.planId + 1 && refiled.state === 'proposed', refiled)
 const rejected = await planHost.call('POST', relayModule.PLAN_ROUTE, {
   sessionId: planHub, action: 'reject', planId: refiled.planId,
 })
-const afterReject = await planTell.execute({ peer: planMember, task: 'insisti', step: 1 }, asPlanHub)
+const afterReject = await planTell.execute({ peer: planMember, task: 'insist', step: 1 }, asPlanHub)
 check('a plan the person refuses authorizes nothing',
   rejected.body?.value?.state === 'rejected' && afterReject.ok === false && afterReject.error === 'plan-required',
   afterReject)
@@ -1575,7 +1575,7 @@ await new Promise((resolve) => setTimeout(resolve, 250))
 const openedGate = await planHost.call('PUT', relayModule.CONFIG_ROUTE, {
   sessionId: planHub, settings: { planGate: false },
 })
-const freeRelay = await planTell.execute({ peer: planMember, task: 'senza piano' }, asPlanHub)
+const freeRelay = await planTell.execute({ peer: planMember, task: 'without a plan' }, asPlanHub)
 check('the panel turns the gate off for one workspace',
   openedGate.status === 200 && openedGate.body?.value?.settings?.planGate === false && freeRelay.ok === true,
   { settings: openedGate.body?.value?.settings, relay: freeRelay.error ?? freeRelay.relayId })

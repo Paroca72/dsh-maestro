@@ -1,160 +1,160 @@
-# Maestro — relay tra sessioni sorelle di un workspace
+# Maestro — relay between sibling sessions of a workspace
 
-Data: 2026-11-27 · Stato: approvato in design, pronto per l'esecuzione
-Bundle: `@local/maestro` 0.1.0 → 0.2.0 (estensione in place, host half diviso in moduli)
+Date: 2026-11-27 · Status: approved in design, ready for execution
+Bundle: `@local/maestro` 0.1.0 → 0.2.0 (in-place extension, host half split into modules)
 
 ## Goal
 
-Una sessione di un workspace deve poter chiedere a una sessione sorella dello
-stesso workspace di fare qualcosa, e ricevere la risposta, senza che l'utente
-faccia nulla nella finestra della destinazione.
+A session of a workspace must be able to ask a sibling session of the
+same workspace to do something, and receive the answer, without the user
+doing anything in the destination window.
 
-Esito richiesto dall'utente (due scenari reali sul workspace *SC AI AutoTrader*,
-che contiene le sessioni **MT5**, **cTrader**, **Web server**):
+Outcome requested by the user (two real scenarios on the workspace *SC AI AutoTrader*,
+which contains the sessions **MT5**, **cTrader**, **Web server**):
 
-1. Da cTrader: *"allinea il BOT MT5 alle ultime modifiche"* — cTrader consegna a
-   MT5 un compito con le prove del proprio ultimo turno; MT5 si sveglia, applica,
-   e il suo esito torna a cTrader.
-2. Da cTrader: serve una nuova API — cTrader chiede al Web server di
-   implementarla e riceve indietro il payload da chiamare.
+1. From cTrader: *"align the MT5 BOT with the latest changes"* — cTrader delivers to
+   MT5 a task with the evidence of its own last turn; MT5 wakes up, applies,
+   and its outcome returns to cTrader.
+2. From cTrader: a new API is needed — cTrader asks the Web server to
+   implement it and receives back the payload to call.
 
-### Criteri di accettazione (osservabili)
+### Acceptance criteria (observable)
 
-1. Con A e B vive nello stesso workspace: una richiesta da A produce nella chat
-   di B un messaggio attribuito ad A; B esegue un turno; A riceve il testo finale
-   di B come messaggio che la risveglia **senza alcuna azione dell'utente in B**.
-2. Con B chiusa, A riceve un errore azionabile che nomina B e **non si spende
-   alcun token**.
-3. Una catena oltre il tetto di hop viene rifiutata con motivo visibile
-   (nessun blocco silenzioso).
-4. Entrambi i messaggi sono durevoli nei due log con
-   `source.kind === 'agent-message'` e `senderSessionId` corretto, e compaiono
-   nel registro del pannello.
-5. Il pannello elenca le sessioni del workspace con nome, ruolo, stato e
-   marcatore del maestro; etichette, hub e parametri si cambiano **solo dalla UI**.
-6. Una sessione di subagent non è mai indirizzabile: si vede l'errore del
-   controller.
+1. With A and B alive in the same workspace: a request from A produces in B's
+   chat a message attributed to A; B runs a turn; A receives B's final text
+   as a message that wakes it **without any action by the user in B**.
+2. With B closed, A receives an actionable error that names B and **no token is
+   spent**.
+3. A chain beyond the hop ceiling is refused with a visible reason
+   (no silent block).
+4. Both messages are durable in the two logs with
+   `source.kind === 'agent-message'` and the correct `senderSessionId`, and they appear
+   in the panel ledger.
+5. The panel lists the sessions of the workspace with name, role, state and
+   the maestro marker; labels, hub and parameters are changed **only from the UI**.
+6. A subagent session is never addressable: the controller's error
+   is seen.
 
 ## Aegis Visibility
 
-Il relay tocca quattro superfici durevoli insieme — un contratto di strumenti
-per il modello, un nuovo schema di persistenza, contesto di prompt per-agente e
-un confine di autorità fra sessioni — quindi il piano fissa owner, compatibilità,
-confine dei file e verifica prima di toccare i file già collaudati.
+The relay touches four durable surfaces at once — a tool contract
+for the model, a new persistence schema, per-agent prompt context and
+an authority boundary between sessions — so the plan fixes owner, compatibility,
+file boundary and verification before touching the already-tested files.
 
-## Architettura
+## Architecture
 
-Owner unico: il bundle `@local/maestro`. Nessuna modifica al core DSH.
+Single owner: the `@local/maestro` bundle. No change to the DSH core.
 
-Il meccanismo esiste già in DSH, in pezzi verificati sui sorgenti installati
+The mechanism already exists in DSH, in pieces verified on the installed sources
 (0.2.2-rc.5):
 
-| Serve | Seam | File verificato |
+| Need | Seam | Verified file |
 |---|---|---|
-| Chi sono le sessioni del workspace | `ctx.workspaceRegistry.list()` → `Workspace.sessionIds`, `path`, `title` | `dsh-workspace/src/types.ts:69-100` |
-| Rendere viva una sessione chiusa | `ctx.sessionController.resolveAgent(sessionId)` → `{agent}` \| `{error}` (deduplica i resume, rifiuta le sessioni di subagent) | `dsh-api-session-controller/src/index.ts:266-273`, `src/agent.ts:146-199` |
-| Consegnare e svegliare | `agent.followup(msg)` (nuovo turno) / `agent.steer(msg)` / `agent.inject(msg)`, `agent.whenIdle()` | `dsh-agent/src/runtime-types.ts:234-272` |
-| Costruire il messaggio | `createUserMessage({content, source})` da `@deepseek-ai/dsh-llm` | `dsh-llm/src/message.ts:246-253` |
-| Attribuzione durevole | `{ kind: 'agent-message', form: 'relay', senderSessionId }` | `dsh-subagent/src/continuation-messages.ts:13-55` |
-| Presentazione già pronta | il turno aperto da un `agent-message` è reso come messaggio d'agente | `dsh-client-ui-chat/src/client/chat/turn-trigger.ts:53-56` |
-| Prove del cambiamento | `ctx.workspaceChanges.summary/diff` | servizio `workspaceChanges` |
+| Who the sessions of the workspace are | `ctx.workspaceRegistry.list()` → `Workspace.sessionIds`, `path`, `title` | `dsh-workspace/src/types.ts:69-100` |
+| Bringing a closed session to life | `ctx.sessionController.resolveAgent(sessionId)` → `{agent}` \| `{error}` (deduplicates the resumes, refuses subagent sessions) | `dsh-api-session-controller/src/index.ts:266-273`, `src/agent.ts:146-199` |
+| Delivering and waking | `agent.followup(msg)` (new turn) / `agent.steer(msg)` / `agent.inject(msg)`, `agent.whenIdle()` | `dsh-agent/src/runtime-types.ts:234-272` |
+| Building the message | `createUserMessage({content, source})` from `@deepseek-ai/dsh-llm` | `dsh-llm/src/message.ts:246-253` |
+| Durable attribution | `{ kind: 'agent-message', form: 'relay', senderSessionId }` | `dsh-subagent/src/continuation-messages.ts:13-55` |
+| Presentation already ready | the turn opened by an `agent-message` is rendered as an agent message | `dsh-client-ui-chat/src/client/chat/turn-trigger.ts:53-56` |
+| Evidence of the change | `ctx.workspaceChanges.summary/diff` | service `workspaceChanges` |
 
-Flusso: risoluzione del nome → controllo liveness → `createUserMessage` con
-source di relay → `followup` (o `steer` se richiesto) → watcher del confine di
-turno → risposta = ultimo `assistant/message` del turno che ha consumato il
-nostro messaggio → consegna al richiedente come nuovo relay.
+Flow: name resolution → liveness check → `createUserMessage` with
+relay source → `followup` (or `steer` if requested) → turn boundary
+watcher → answer = last `assistant/message` of the turn that consumed
+our message → delivery to the requester as a new relay.
 
-Manca solo il **routing fra sorelle**: `ctx.subagents.sendMessage` è limitato
-all'albero (una root e i suoi subagent) e va rifiutato per le nostre sessioni.
-Il plugin replica lo schema di `deliverToMember`
-(`dsh-subagent/src/manager.ts:1165-1200`): lock per destinatario, resolve,
-messaggio con source di attribuzione, consegna queue/steer.
+Only **routing between siblings** is missing: `ctx.subagents.sendMessage` is limited
+to the tree (a root and its subagents) and must be refused for our sessions.
+The plugin replicates the scheme of `deliverToMember`
+(`dsh-subagent/src/manager.ts:1165-1200`): lock per recipient, resolve,
+message with attribution source, queue/steer delivery.
 
-### Confine dei file (host half)
+### File boundary (host half)
 
-`index.js` oggi ha 836 righe e possiede una sola funzione (le directory di
-lavoro). Aggiungerci il relay significa mettere due responsabilità indipendenti
-nello stesso file, con helper condivisi in mezzo. Il confine cambia:
+`index.js` today has 836 lines and owns a single function (the working
+directories). Adding the relay to it means putting two independent responsibilities
+in the same file, with shared helpers in between. The boundary changes:
 
-| File | Responsabilità |
+| File | Responsibility |
 |---|---|
-| `index.js` | Export del bundle (`name`, `inject`, `Config`) e composizione: `apply()` carica i due store e installa le due funzioni |
-| `lib/shared.js` | `RequestError`, `message`, `warn`, `send`, `readJsonBody`, `sessionIdOf`, lettura/scrittura atomica di un file di store e stato "file rotto" |
-| `lib/directories.js` | La funzione esistente: store delle directory, le tre route, i grant di sandbox, il notice al modello (spostata senza modifiche di comportamento) |
-| `lib/peers.js` | Appartenenza al workspace, catalogo delle pari, etichette, risoluzione del nome |
-| `lib/relay.js` | Store del registro, guardiani, consegna, watcher del turno, i quattro strumenti, contesto di prompt, route del pannello |
+| `index.js` | Bundle export (`name`, `inject`, `Config`) and composition: `apply()` loads the two stores and installs the two features |
+| `lib/shared.js` | `RequestError`, `message`, `warn`, `send`, `readJsonBody`, `sessionIdOf`, atomic read/write of a store file and the "broken file" state |
+| `lib/directories.js` | The existing feature: directory store, the three routes, the sandbox grants, the notice to the model (moved without behaviour changes) |
+| `lib/peers.js` | Membership of the workspace, peer catalogue, labels, name resolution |
+| `lib/relay.js` | Ledger store, guards, delivery, turn watcher, the four tools, prompt context, panel routes |
 
-Il client half resta **un solo file** (`client.js`): il bundle del client non ha
-un passo di build locale verificato, quindi la divisione in moduli lì è una
-sonda (T9.0) con fallback dichiarato, non un'assunzione.
+The client half stays **a single file** (`client.js`): the client bundle has no
+verified local build step, so the split into modules there is a
+probe (T9.0) with a declared fallback, not an assumption.
 
 ## Tech stack
 
-Node ≥20 ESM senza dipendenze runtime aggiuntive; Host half con `apply(ctx, config)`
-e moduli locali ESM; Client half caricato da `window.__ModuleLoader__` (React
-dalla module table, niente JSX, niente import locali); store JSON con scrittura
-atomica tmp+rename.
+Node ≥20 ESM with no additional runtime dependencies; Host half with `apply(ctx, config)`
+and local ESM modules; Client half loaded by `window.__ModuleLoader__` (React
+from the module table, no JSX, no local imports); JSON stores with atomic
+tmp+rename writes.
 
 ## Baseline / authority refs
 
-- Sorgenti installati: `…\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\*`
-  (righe citate sopra; letti in questa sessione).
-- Plugin esistente: `index.js` (836 righe; `apply` a 601, `install` a 465,
-  `createStore` a 175, `describeWorkingDirectories` a 551, route a 680/778/803),
-  `client.js` (slot a 819 e 826, `Panel` a 397, `Control` a 358, dizionari a ~329).
-- Harness di prova esistente: `%TEMP%\maestro-check\{check-bundle.mjs,host-test.mjs}`
-  (63 test host verdi) — entra nel repo in T1.
-- Design approvato in questa sessione (tre decisioni utente): posta tra pari con
-  maestro come ruolo; aperto nel workspace con registro e tetto di hop; consegna
-  solo a sessioni vive. Ingresso dal menu contestuale del workspace.
+- Installed sources: `…\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\*`
+  (lines cited above; read in this session).
+- Existing plugin: `index.js` (836 lines; `apply` at 601, `install` at 465,
+  `createStore` at 175, `describeWorkingDirectories` at 551, routes at 680/778/803),
+  `client.js` (slots at 819 and 826, `Panel` at 397, `Control` at 358, dictionaries at ~329).
+- Existing test harness: `%TEMP%\maestro-check\{check-bundle.mjs,host-test.mjs}`
+  (63 green host tests) — enters the repo in T1.
+- Design approved in this session (three user decisions): mail between peers with
+  maestro as a role; open in the workspace with a ledger and hop ceiling; delivery
+  only to live sessions. Entry from the context menu of the workspace.
 
 ## Compatibility boundary
 
-- Il bundle viene **esteso**, non riscritto: comportamento, route e formato dello
-  store delle directory restano identici. La divisione in moduli di T1 è una
-  estrazione pura, verificata dai 63 test esistenti prima di aggiungere codice nuovo.
-- **Nuovo file di store separato** `$DSH_HOME/maestro/workspace-relay.json`:
-  blast radius indipendente (un registro rotto non deve rendere illeggibile
-  l'elenco delle directory, che oggi va in sola lettura in modo rumoroso).
-- Nessun servizio aggiunto a `inject`: `sessionController`, `workspaceRegistry`,
-  `sessionTitle` si leggono con `ctx.get(...)` opzionale, così il plugin continua
-  a caricarsi anche in una composizione che non li monta.
-- `package.json`: `files` deve includere `lib` (senza, un pacchetto pubblicato si
-  romperebbe) ed escludere `docs/aegis` e `test`.
-- I nomi dei quattro strumenti diventano contratto verso il modello: documentati
-  in README e `docs/DETAIL.md`.
-- Limiti da non promettere: sessioni di subagent non indirizzabili; nessun relay
-  fra workspace diversi; nessuna delega di permessi; nei relay solo testo.
+- The bundle is **extended**, not rewritten: behaviour, routes and format of the
+  directory store stay identical. The split into modules of T1 is a
+  pure extraction, verified by the 63 existing tests before adding new code.
+- **New separate store file** `$DSH_HOME/maestro/workspace-relay.json`:
+  independent blast radius (a broken ledger must not make the
+  directory list unreadable, which today goes read-only noisily).
+- No service added to `inject`: `sessionController`, `workspaceRegistry`,
+  `sessionTitle` are read with optional `ctx.get(...)`, so the plugin keeps
+  loading even in a composition that does not mount them.
+- `package.json`: `files` must include `lib` (without it, a published package would
+  break) and exclude `docs/aegis` and `test`.
+- The names of the four tools become a contract towards the model: documented
+  in the README and `docs/DETAIL.md`.
+- Limits not to promise: subagent sessions not addressable; no relay
+  between different workspaces; no delegation of permissions; in relays only text.
 
 ## Requirement Ready Check
 
-Soddisfatto: sorgente approvata = il design di questa sessione; scope e non-goals
-espliciti; scenari = i due esempi dell'utente; evidenza di accettazione = i 6
-criteri sopra. Nessuna domanda bloccante aperta.
+Satisfied: approved source = the design of this session; scope and non-goals
+explicit; scenarios = the user's two examples; acceptance evidence = the 6
+criteria above. No open blocking question.
 
 ## Change Necessity
 
-`no-change`/`docs-only` non bastano: nessun owner DSH offre consegna fra sessioni
-sorelle (`subagents.sendMessage` è tree-scoped, `sessionController.prompt` è
-Remote per la UI), e nessuno strumento esistente consente a un agente di
-indirizzarne un altro fuori dall'albero. Confine minimo: `index.js` +
-`lib/*.js`, `client.js`, un file di store nuovo, `test/`, doc e manifest.
-Nessuna modifica al core.
+`no-change`/`docs-only` are not enough: no DSH owner offers delivery between
+sibling sessions (`subagents.sendMessage` is tree-scoped, `sessionController.prompt` is
+Remote for the UI), and no existing tool lets an agent
+address another one outside the tree. Minimum boundary: `index.js` +
+`lib/*.js`, `client.js`, a new store file, `test/`, docs and manifest.
+No change to the core.
 
 ## Existence Check
 
 ```text
 Existence Check:
-- Proposed new surface: 4 strumenti per il modello, un file di store, 3 route, un pannello
-- Existing owner / reuse candidate: il bundle @local/maestro (owner) + il vocabolario
-  DSH esistente: source 'agent-message'/'relay' e lo schema di consegna di dsh-subagent
-- Why existing surface is insufficient: la consegna fra sorelle non esiste nel
-  core; il vocabolario e il pattern di consegna invece esistono e vengono riusati
-  invece di reinventare formato e semantica
-- Creation proof: T2 prova la consegna end-to-end fra due sessioni vive; se
-  fallisce il piano si ferma
-- Entropy / retirement impact: nessun owner duplicato; i fallback opzionali sui
-  servizi assenti si ritirano quando una composizione li monta sempre
+- Proposed new surface: 4 tools for the model, a store file, 3 routes, a panel
+- Existing owner / reuse candidate: the bundle @local/maestro (owner) + the existing
+  DSH vocabulary: source 'agent-message'/'relay' and the delivery scheme of dsh-subagent
+- Why existing surface is insufficient: delivery between siblings does not exist in the
+  core; the vocabulary and the delivery pattern instead exist and are reused
+  instead of reinventing format and semantics
+- Creation proof: T2 proves end-to-end delivery between two live sessions; if
+  it fails the plan stops
+- Entropy / retirement impact: no duplicated owner; the optional fallbacks on
+  absent services retire when a composition always mounts them
 - Decision: add-with-proof
 ```
 
@@ -162,784 +162,784 @@ Existence Check:
 
 ```text
 Complexity Budget:
-- Artifact class: plugin bundle con host half + client half
-- Target files / artifacts: index.js (836 righe / 30.9 KB), client.js (38.2 KB), test/, docs/
-- Current pressure: index.js già mescola store, route e install per-agente di UNA funzione
-- Projected post-change pressure: +~700 righe in index.js ⇒ due funzioni non correlate
-  nello stesso file, ~60 KB, helper condivisi in mezzo
-- Budget result: over-budget (add-in-place) | within-budget (dopo la divisione in moduli)
-- Planned governance: T1 estrae i moduli senza cambiare comportamento e verifica
-  con i 63 test esistenti prima di ogni codice nuovo; ogni modulo ha una sola
-  ragione di cambiare; il client half resta un file con sezioni esplicite finché
-  la sonda T9.0 non dimostra che i moduli locali sono supportati
+- Artifact class: plugin bundle with host half + client half
+- Target files / artifacts: index.js (836 lines / 30.9 KB), client.js (38.2 KB), test/, docs/
+- Current pressure: index.js already mixes store, routes and per-agent install of ONE feature
+- Projected post-change pressure: +~700 lines in index.js ⇒ two unrelated features
+  in the same file, ~60 KB, shared helpers in between
+- Budget result: over-budget (add-in-place) | within-budget (after the split into modules)
+- Planned governance: T1 extracts the modules without changing behaviour and verifies
+  with the 63 existing tests before any new code; each module has a single
+  reason to change; the client half stays one file with explicit sections until
+  the T9.0 probe proves that local modules are supported
 ```
 
-Plan-Time Complexity Check: owner fit = il bundle è l'owner giusto, il *file* no;
-add-in-place risk = un bug del relay può rompere la funzione directory;
-better file boundary = i cinque file della tabella; recommendation = extract
-helper + add owner file.
+Plan-Time Complexity Check: owner fit = the bundle is the right owner, the *file* is not;
+add-in-place risk = a relay bug can break the directory feature;
+better file boundary = the five files of the table; recommendation = extract
+helpers + add owner files.
 
 ## Ripple Signal Triage
 
-Segnali che scattano: contratto pubblico verso il modello (nomi e schemi dei
-tool), persistenza (schema nuovo + recupero al boot), contesto di prompt
-per-agente, confine di autorità fra sessioni (un agente sveglia un altro agente).
-Owner canonico: il plugin. Consumatori: il modello in ogni sessione del
-workspace, il pannello, il registro. Nessun consumatore esterno, nessuna
-duplicazione di owner, nessun fallback permanente. Verifica estesa: regressione
-sul ripristino del log dopo una consegna (il source `agent-message` deve
-rileggersi) e sui guardiani di hop, ciclo e liveness.
+Signals that fire: public contract towards the model (names and schemas of the
+tools), persistence (new schema + recovery at boot), prompt context
+per agent, authority boundary between sessions (one agent wakes another agent).
+Canonical owner: the plugin. Consumers: the model in every session of the
+workspace, the panel, the ledger. No external consumer, no
+duplication of owner, no permanent fallback. Extended verification: regression
+on the recovery of the log after a delivery (the source `agent-message` must
+re-read) and on the guards of hop, cycle and liveness.
 
 ## Plan Pressure Test
 
-Fit owner: un solo bundle, nessun secondo owner. Percorso a livello superiore: il
-protocollo vive nel messaggio, non nel chiamante, quindi qualunque futura
-orchestrazione (maestro-agente compreso) lo riusa. Verifica: T2 prova la spina
-dorsale end-to-end prima di UI e persistenza. Eseguibilità: task piccoli, ognuno
-con un comando. Esito: procede.
+Owner fit: a single bundle, no second owner. Top-level path: the
+protocol lives in the message, not in the caller, so any future
+orchestration (maestro-agent included) reuses it. Verification: T2 proves the
+backbone end-to-end before UI and persistence. Executability: small tasks, each
+with one command. Outcome: it proceeds.
 
 ## TDD Route
 
-- Mode: `off` (bootstrap di sessione).
+- Mode: `off` (session bootstrap).
 - Decision: `skipped`.
-- Authority: nessuna richiesta esplicita di TDD; modalità off non instrada.
-- Test posture: riproduzione diagnostica + regressione post-modifica nel harness
-  portato nel repo (T1); i guardiani di hop, ciclo e liveness sono logica pura e
-  hanno test deterministici.
-- Verification: i comandi di ogni task + i 6 criteri di accettazione.
+- Authority: no explicit request for TDD; off mode does not route.
+- Test posture: diagnostic reproduction + post-change regression in the harness
+  brought into the repo (T1); the guards of hop, cycle and liveness are pure logic and
+  have deterministic tests.
+- Verification: the commands of each task + the 6 acceptance criteria.
 
 ## Tasks
 
-### T1 — Estrazione pura, comportamento invariato
+### T1 — Pure extraction, behaviour unchanged
 File: `index.js`, `lib/shared.js`, `lib/directories.js`, `test/check-bundle.mjs`,
 `test/host-test.mjs`.
-Scopo: portare il harness nel repo e spostare il codice esistente nei moduli
-della tabella, senza cambiare una riga di comportamento.
-Cambio minimo: `index.js` conserva `name`, `inject`, `Config` e `apply()` che
-chiama `applyDirectories(ctx, config, deps)`; `applyDirectories` è il codice
-attuale spostato; gli helper condivisi vanno in `lib/shared.js`.
-Compatibilità: route, formato store, grant di sandbox e testo del notice
-identici.
-Verifica: (a) `node test/check-bundle.mjs` verde; (b) `node test/host-test.mjs`
-verde con **tutti** i 63 test preesistenti, non modificati; (c) sonda live: le
-tre route rispondono come prima (`GET …/session-directories` 200,
+Purpose: bring the harness into the repo and move the existing code into the modules
+of the table, without changing a line of behaviour.
+Minimum change: `index.js` keeps `name`, `inject`, `Config` and `apply()` which
+calls `applyDirectories(ctx, config, deps)`; `applyDirectories` is the current
+code moved; the shared helpers go into `lib/shared.js`.
+Compatibility: routes, store format, sandbox grants and notice text
+identical.
+Verification: (a) `node test/check-bundle.mjs` green; (b) `node test/host-test.mjs`
+green with **all** the 63 pre-existing tests, unmodified; (c) live probe: the
+three routes answer as before (`GET …/session-directories` 200,
 `GET …/working-directory` 405).
 
-### T2 — Spina dorsale provata (derisk, ferma il piano se fallisce)
+### T2 — Proven backbone (derisk, stops the plan if it fails)
 File: `lib/relay.js`, `index.js`.
-Scopo: provare **una consegna reale fra due sessioni vive** con il minimo codice.
-Cambio minimo: `ctx.get('sessionController')` per risolvere il destinatario;
-primo import del plugin, `createUserMessage` da `@deepseek-ai/dsh-llm`; un tool
-temporaneo `maestro_relay_probe` registrato sul contesto dell'agente in
-`install()`; consegna con `agent.followup(...)`.
-Verifica: (a) harness verde col caso nuovo che asserisce contenuto e `source` del
-messaggio consegnato; (b) prova live reale con due sessioni vive dello stesso
-workspace: la destinazione esegue un turno e il messaggio compare attribuito.
-Sonde da chiudere qui: l'import bare si risolve sotto il loader; un tool
-registrato su `agent.ctx.tools` è visibile al modello di *quell* agente (fallback:
-registrazione globale con `ctx.agents.requireInitiator()` che filtra le
-definizioni); il log del destinatario riletto dopo un reload accetta il source.
-**Se la prova live non riesce, si torna al design.**
+Purpose: prove **a real delivery between two live sessions** with the minimum code.
+Minimum change: `ctx.get('sessionController')` to resolve the recipient;
+first import of the plugin, `createUserMessage` from `@deepseek-ai/dsh-llm`; a
+temporary tool `maestro_relay_probe` registered on the agent context in
+`install()`; delivery with `agent.followup(...)`.
+Verification: (a) green harness with the new case that asserts content and `source` of the
+delivered message; (b) real live proof with two live sessions of the same
+workspace: the destination runs a turn and the message appears attributed.
+Probes to close here: the bare import resolves under the loader; a tool
+registered on `agent.ctx.tools` is visible to the model of *that* agent (fallback:
+global registration with `ctx.agents.requireInitiator()` that filters the
+definitions); the log of the recipient re-read after a reload accepts the source.
+**If the live proof does not succeed, we go back to the design.**
 
-### T3 — Identità e catalogo delle pari
+### T3 — Identity and catalogue of the peers
 File: `lib/peers.js`, `lib/relay.js`.
-Scopo: workspace di appartenenza, elenco delle sorelle, etichette, stato.
-Cambio minimo: `workspaceOf(ctx, sessionId)` via `ctx.get('workspaceRegistry')`
-(fallback: raggruppamento per `session.header.cwd` identico, dichiarato più
-debole); `peerCatalogue(ctx, sessionId)` → `{sessionId, name, role, live, hub}`;
-nome = etichetta utente, altrimenti titolo (`ctx.get('sessionTitle')`, poi ultimo
-evento `session/title`, poi id corto).
-Risoluzione per nome: match esatto su etichetta, poi titolo; **più di un match ⇒
-rifiuto con l'elenco dei candidati**.
-Verifica: test host con registry finto (due sorelle omonime ⇒ rifiuto; etichetta
-batte titolo; nessun workspace ⇒ catalogo vuoto e nessun errore).
+Purpose: workspace of belonging, list of the siblings, labels, state.
+Minimum change: `workspaceOf(ctx, sessionId)` via `ctx.get('workspaceRegistry')`
+(fallback: grouping by identical `session.header.cwd`, declared weaker);
+`peerCatalogue(ctx, sessionId)` → `{sessionId, name, role, live, hub}`;
+name = user label, otherwise title (`ctx.get('sessionTitle')`, then the last
+event `session/title`, then the short id).
+Resolution by name: exact match on label, then title; **more than one match ⇒
+refusal with the list of the candidates**.
+Verification: host test with a fake registry (two namesake siblings ⇒ refusal; label
+beats title; no workspace ⇒ empty catalogue and no error).
 
-### T4 — I quattro strumenti
+### T4 — The four tools
 File: `lib/relay.js`.
-Scopo: `workspace_peers`, `tell_session`, `ask_session`, `peer_changes`
-(il probe di T2 sparisce).
-Cambio minimo: definizioni con schemi ristretti e descrizioni che dicono quando
-usarli; `relayMessage(sender, target, task)` →
-`createUserMessage({ content: [intestazione, task, regola di risposta], source: {kind:'agent-message', form:'relay', senderSessionId: sender.id} })`,
-intestazione `[<A> → <B> · relay #<n>]`, chiusura *"il tuo messaggio finale viene
-consegnato automaticamente a <A>: mettici il risultato"*; `attach_changes` allega
-il diff dell'ultimo turno del richiedente via `ctx.workspaceChanges` (se le
-semantiche di `seq` non sono chiare, si allega il riassunto del turno più recente
-e resta documentato come best-effort).
-Errori tipizzati: `peer-unknown`, `peer-ambiguous`, `peer-not-live`,
+Purpose: `workspace_peers`, `tell_session`, `ask_session`, `peer_changes`
+(the probe of T2 disappears).
+Minimum change: definitions with narrow schemas and descriptions that say when
+to use them; `relayMessage(sender, target, task)` →
+`createUserMessage({ content: [header, task, answer rule], source: {kind:'agent-message', form:'relay', senderSessionId: sender.id} })`,
+header `[<A> → <B> · relay #<n>]`, closing *"your final message is
+delivered automatically to <A>: put the result in it"*; `attach_changes` attaches
+the diff of the last turn of the requester via `ctx.workspaceChanges` (if the
+semantics of `seq` are not clear, the summary of the most recent turn is attached
+and it stays documented as best-effort).
+Typed errors: `peer-unknown`, `peer-ambiguous`, `peer-not-live`,
 `peer-subagent`, `relay-cycle`, `relay-limit`.
-Verifica: un test per ogni errore; test che il messaggio contenga intestazione,
-compito e regola di risposta; `peer_changes` non chiama mai `followup`.
+Verification: one test for each error; test that the message contains header,
+task and answer rule; `peer_changes` never calls `followup`.
 
-### T5 — Watcher del turno e risposta
+### T5 — Turn watcher and answer
 File: `lib/relay.js`.
-Scopo: chiudere esattamente sul turno che ha consumato il nostro messaggio e
-consegnare la risposta.
-Cambio minimo: dal log del destinatario (`session.snapshotEvents(seq)`) si
-individua la seq del nostro `user/message`, poi il primo `turn/end` successivo;
-risposta = ultimo `assistant/message` di quel turno con blocchi di testo;
-consegna al richiedente con un secondo `createUserMessage` (source identico) e
-`followup`; `session/event` per il caso live, `snapshotEvents` per il recupero.
-`ask_session` attende con timeout e allo scadere **degrada a `tell`**, dicendolo
-nel risultato.
-Verifica: test host su log sintetico (turno chiuso ⇒ risposta corretta; turno mai
-chiuso ⇒ timeout e degrado; destinatario disposto a metà attesa ⇒ esito `failed`
-e avviso al richiedente).
+Purpose: close exactly on the turn that consumed our message and
+deliver the answer.
+Minimum change: from the log of the recipient (`session.snapshotEvents(seq)`) the
+seq of our `user/message` is located, then the first subsequent `turn/end`;
+answer = last `assistant/message` of that turn with text blocks;
+delivery to the requester with a second `createUserMessage` (identical source) and
+`followup`; `session/event` for the live case, `snapshotEvents` for the recovery.
+`ask_session` waits with a timeout and on expiry **degrades to `tell`**, saying so
+in the result.
+Verification: host test on a synthetic log (closed turn ⇒ correct answer; turn never
+closed ⇒ timeout and degradation; recipient disposed midway through the wait ⇒ outcome `failed`
+and warning to the requester).
 
-### T6 — Registro, guardiani, recupero
-File: `lib/relay.js` (+ `docs/DETAIL.md` per lo schema).
-Scopo: persistenza per workspace, tetti, recupero al boot.
-Cambio minimo: store `{version:1, workspaces:{…}}` (chiave = id workspace, fallback
-path canonico; scrittura atomica; file rotto ⇒ sola lettura e rifiuto rumoroso con
-503 sulle route del registro); `relays` limitato agli ultimi 200; `maxHops` 3 e
-`maxInFlight` 4 per workspace con contatore di catena nel testo del relay; al boot
-i pendenti si ricaricano e, se il turno si era chiuso mentre DSH era spento, la
-risposta si recupera dal log.
-Verifica: test host (catena A→B→A rifiutata oltre il tetto; quarto relay in volo
-rifiutato; store rotto ⇒ 503 e nessuna sovrascrittura; pendente con turno già
-chiuso ⇒ risposta consegnata al boot).
+### T6 — Ledger, guards, recovery
+File: `lib/relay.js` (+ `docs/DETAIL.md` for the schema).
+Purpose: persistence per workspace, ceilings, recovery at boot.
+Minimum change: store `{version:1, workspaces:{…}}` (key = workspace id, fallback
+canonical path; atomic write; broken file ⇒ read-only and noisy refusal with
+503 on the ledger routes); `relays` limited to the last 200; `maxHops` 3 and
+`maxInFlight` 4 per workspace with a chain counter in the text of the relay; at boot
+the pending ones are reloaded and, if the turn had closed while DSH was off, the
+answer is recovered from the log.
+Verification: host test (chain A→B→A refused beyond the ceiling; fourth relay in flight
+refused; broken store ⇒ 503 and no overwrite; pending with an already
+closed turn ⇒ answer delivered at boot).
 
-### T7 — Route per il pannello
+### T7 — Routes for the panel
 File: `lib/relay.js`.
-Scopo: la UI legge e scrive il registro.
-Cambio minimo: `GET /maestro/relay/peers?sessionId=`,
-`GET|PUT /maestro/relay/config`, `GET /maestro/relay/ledger?sessionId=`, con la
-stessa forma di risposta e lo stesso trattamento errori delle route esistenti; le
-mutazioni **rifiutano** i valori non validi invece di correggerli.
-Verifica: test host sulle route (405 metodo sbagliato, 400 corpo non valido, 409
-sessione non viva, 200 sul giro completo).
+Purpose: the UI reads and writes the ledger.
+Minimum change: `GET /maestro/relay/peers?sessionId=`,
+`GET|PUT /maestro/relay/config`, `GET /maestro/relay/ledger?sessionId=`, with the
+same response shape and the same error handling as the existing routes; mutations
+**refuse** invalid values instead of correcting them.
+Verification: host test on the routes (405 wrong method, 400 invalid body, 409
+session not live, 200 on the full round trip).
 
-### T8 — Contesto di prompt
-File: `lib/relay.js`, `lib/directories.js` (registrazione accanto a quella
-esistente, stesso `promptHost`).
-Scopo: ogni sessione del workspace sa chi sono le sorelle e come si parla loro.
-Cambio minimo: `promptHost.context({name:'maestro-workspace-peers', order:121, text})`
-solo se il workspace ha ≥2 membri; testo = catalogo (nome — ruolo — stato), i
-quattro strumenti in una riga, la regola *"un nome ambiguo si chiede, non si
-indovina"*; il maestro designato riceve in più il mandato di coordinamento.
-Verifica: test host sul testo (nessuna sorella ⇒ stringa vuota; maestro ⇒ mandato
-presente; sessione chiusa elencata come non viva).
+### T8 — Prompt context
+File: `lib/relay.js`, `lib/directories.js` (registration next to the
+existing one, same `promptHost`).
+Purpose: every session of the workspace knows who the siblings are and how to talk to them.
+Minimum change: `promptHost.context({name:'maestro-workspace-peers', order:121, text})`
+only if the workspace has ≥2 members; text = catalogue (name — role — state), the
+four tools on one line, the rule *"an ambiguous name is asked about, not
+guessed"*; the designated maestro additionally receives the coordination mandate.
+Verification: host test on the text (no sibling ⇒ empty string; maestro ⇒ mandate
+present; closed session listed as not live).
 
-### T9 — Client: ingresso e pannello
+### T9 — Client: entry and panel
 File: `client.js`, `locale/en.json`.
-T9.0 (sonde): (a) trovare via `cordis_inspect` (client `Service`) la chiave del
-registro del menu contestuale e la forma del target `workspace`, poi registrare
-`{id:'maestro.relay.open', target:'workspace', order:120, resolve}`; (b) stabilire
-se il bundle del client supporta moduli locali prima di dividerlo.
-Fallback: (a) il pannello si apre dal controllo già esistente nel composer,
-etichettato come workspace; (b) si resta a un file con sezioni esplicite.
-Scopo: voce "Maestro…" nel menu del workspace e pannello di governo.
-Cambio minimo: pannello in `shell.overlay` con la stessa disciplina di quello
-attuale (`aria-modal`, focus trap, ripristino del focus, reset alla chiusura, solo
-token di tema, nessun import di pacchetti Harness), sezioni *Sessioni*
-(nome/ruolo/stato/hub), *Registro*, *Impostazioni*; dizionari EN+IT; chiavi nuove
-in `locale/en.json` per la pagina del Plugin Manager.
-Verifica: sonda di struttura con `cordis_inspect` (slot occupato dall'id giusto);
-alla prima apertura reale controllo visivo di contrasto, focus e console pulita;
-ogni azione di scrittura provata una volta.
+T9.0 (probes): (a) find via `cordis_inspect` (client `Service`) the key of the
+context-menu registry and the shape of the `workspace` target, then register
+`{id:'maestro.relay.open', target:'workspace', order:120, resolve}`; (b) establish
+whether the client bundle supports local modules before splitting it.
+Fallback: (a) the panel opens from the control already existing in the composer,
+labelled as workspace; (b) we stay at one file with explicit sections.
+Purpose: a "Maestro…" item in the menu of the workspace and a governance panel.
+Minimum change: panel in `shell.overlay` with the same discipline as the
+current one (`aria-modal`, focus trap, focus restore, reset on close, only
+theme tokens, no import of Harness packages), sections *Sessions*
+(name/role/state/hub), *Ledger*, *Settings*; EN+IT dictionaries; new keys
+in `locale/en.json` for the page of the Plugin Manager.
+Verification: structure probe with `cordis_inspect` (slot occupied by the right id);
+at the first real opening, visual check of contrast, focus and clean console;
+every write action tried once.
 
-### T10 — Doc, manifest, versione
+### T10 — Docs, manifest, version
 File: `package.json`, `README.md`, `docs/DETAIL.md`.
-Cambio minimo: versione 0.2.0; `files` con `lib` incluso e `!docs/aegis`, `!test`
-esclusi; descrizione che nomina entrambe le capacità; README con i quattro
-strumenti, i codici di errore, i limiti (subagent esclusi, nessun relay fra
-workspace, nessuna delega di permessi) e il confine di fiducia locale delle
-route; `DETAIL.md` aggiornato.
-Verifica: `node test/check-bundle.mjs` verde (manifest, export, locale, patch,
-risorse) e lettura della lista file del pacchetto per provare che `lib` è incluso.
+Minimum change: version 0.2.0; `files` with `lib` included and `!docs/aegis`, `!test`
+excluded; description that names both capabilities; README with the four
+tools, the error codes, the limits (subagents excluded, no relay between
+workspaces, no delegation of permissions) and the local trust boundary of the
+routes; `DETAIL.md` updated.
+Verification: `node test/check-bundle.mjs` green (manifest, exports, locale, patch,
+assets) and reading of the file list of the package to prove that `lib` is included.
 
-### T11 — Verifica finale e consegna
-Scopo: chiudere i 6 criteri con evidenza, non con affermazioni.
-Verifica: (a) harness completo verde; (b) route live sonda su 200/400/405/409;
-(c) end-to-end reale nel workspace *SC AI AutoTrader* — richiesta da una sessione
-all'altra, risposta che risveglia il richiedente, entrambi i messaggi nel log con
-`senderSessionId`, voci nel registro; (d) ricarica di una delle due sessioni per
-provare che il source `agent-message` si rilegge; (e) giro visivo del pannello;
-(f) `plugin_manager` mostra il bundle aggiornato e la pagina di dettaglio corretta;
-(g) regressione esplicita: le directory di lavoro continuano a funzionare
-(aggiunta, rimozione, "Lavora qui").
-Consegna: file presentati all'utente + resoconto con ciò che resta non verificato.
+### T11 — Final verification and delivery
+Purpose: close the 6 criteria with evidence, not with claims.
+Verification: (a) full harness green; (b) live route probe on 200/400/405/409;
+(c) real end-to-end in the workspace *SC AI AutoTrader* — request from one session
+to the other, answer that wakes the requester, both messages in the log with
+`senderSessionId`, entries in the ledger; (d) reload of one of the two sessions to
+prove that the source `agent-message` re-reads; (e) visual round of the panel;
+(f) `plugin_manager` shows the updated bundle and the correct detail page;
+(g) explicit regression: the working directories keep working
+(addition, removal, "Work here").
+Delivery: files presented to the user + report with what remains unverified.
 
-## Verification (comandi)
+## Verification (commands)
 
 ```powershell
-node test/check-bundle.mjs          # sintassi, manifest, export, locale, patch, risorse
-node test/host-test.mjs             # test funzionali host con stub
-# sonda route live sull'host in esecuzione (porta della GUI corrente)
-Invoke-WebRequest "http://127.0.0.1:<porta>/maestro/relay/peers?sessionId=<id>" -Method GET
+node test/check-bundle.mjs          # syntax, manifest, exports, locale, patch, assets
+node test/host-test.mjs             # functional host tests with stubs
+# live route probe on the running host (port of the current GUI)
+Invoke-WebRequest "http://127.0.0.1:<port>/maestro/relay/peers?sessionId=<id>" -Method GET
 ```
 
-L'end-to-end (c) richiede due sessioni vive dello stesso workspace: si esegue
-nella GUI dell'utente, non in test isolati.
+The end-to-end (c) requires two live sessions of the same workspace: it runs
+in the GUI of the user, not in isolated tests.
 
-## Rischi e incognite (ognuna con fallback)
+## Risks and unknowns (each with a fallback)
 
-| Incognita | Fallback |
+| Unknown | Fallback |
 |---|---|
-| Visibilità del tool registrato su `agent.ctx.tools` | **Risolto in T2**: la registrazione scoped funziona (`toolMode: "scoped"`) e il tool compare fra quelli richiamabili dall'agente. Il fallback globale resta nel codice solo per una composizione senza `tools` scoped |
-| Import bare di `@deepseek-ai/dsh-llm` sotto il loader | **Risolto in T2, in senso negativo**: il bare specifier non si risolve per un bundle collegato fuori dal profilo, quindi il costruttore letterale **è il percorso di produzione**, non una rete di sicurezza. La consegna reale lo ha validato (splice durevole + attribuzione). L'import resta tentato per primo perché un bundle installato *dentro* il profilo può risolverlo |
-| Famiglia `workspace` del menu contestuale non estendibile | Pannello aperto dal controllo nel composer, etichettato come workspace |
-| Moduli locali non supportati nel bundle del client | Un solo `client.js` con sezioni esplicite |
-| `sessionController` assente in una composizione | Errore `peer-not-live` esplicito: senza owner del resume non si sveglia nessuno e non si finge di riuscirci |
-| Semantiche di `workspaceChanges.summary(seq)` | `attach_changes` allega il riassunto dell'ultimo turno, documentato come best-effort |
-| `sessionTitle` assente | Titolo dall'ultimo evento `session/title`, altrimenti id corto |
-| Rottura dell'estrazione T1 | I 63 test preesistenti, non modificati, sono la prova; l'host half è ricaricato da HMR e la modifica è reversibile con un revert dei file |
+| Visibility of the tool registered on `agent.ctx.tools` | **Resolved in T2**: scoped registration works (`toolMode: "scoped"`) and the tool appears among those callable by the agent. The global fallback stays in the code only for a composition without scoped `tools` |
+| Bare import of `@deepseek-ai/dsh-llm` under the loader | **Resolved in T2, in the negative sense**: the bare specifier does not resolve for a bundle linked outside the profile, so the literal constructor **is the production path**, not a safety net. The real delivery validated it (durable splice + attribution). The import is still attempted first because a bundle installed *inside* the profile can resolve it |
+| `workspace` family of the context menu not extensible | Panel opened from the control in the composer, labelled as workspace |
+| Local modules not supported in the client bundle | A single `client.js` with explicit sections |
+| `sessionController` absent in a composition | Explicit `peer-not-live` error: without a resume owner nobody is woken and we do not pretend to succeed |
+| Semantics of `workspaceChanges.summary(seq)` | `attach_changes` attaches the summary of the last turn, documented as best-effort |
+| `sessionTitle` absent | Title from the last event `session/title`, otherwise the short id |
+| Breakage of the extraction of T1 | The 63 pre-existing tests, unmodified, are the proof; the host half is reloaded by HMR and the change is reversible with a revert of the files |
 
 ## Non-goals
 
-Riapertura automatica di sessioni chiuse (scelta esplicita dell'utente); relay fra
-workspace diversi; sessioni di subagent; allegati e immagini nei relay; qualunque
-forma di delega o modifica di permessi; un maestro-agente con motore LLM proprio
-(il maestro resta un ruolo ricoperto da una sessione).
+Automatic reopening of closed sessions (explicit choice of the user); relay between
+different workspaces; subagent sessions; attachments and images in relays; any
+form of delegation or change of permissions; a maestro-agent with its own LLM engine
+(the maestro stays a role held by a session).
 
 ## Retirement
 
-Nessuna rimozione di funzione: le directory di lavoro restano intatte e
-verificate in T11 (g). Il probe di T2 viene eliminato in T4. I fallback opzionali
-sui servizi assenti hanno condizione di ritiro dichiarata: quando una
-composizione li monta sempre, la lettura opzionale si può stringere in `inject`.
-La divisione in moduli di T1 non lascia residui: nessun file duplicato, nessun
-re-export di comodo.
+No removal of a feature: the working directories stay intact and
+verified in T11 (g). The probe of T2 is deleted in T4. The optional fallbacks
+on absent services have a declared retirement condition: when a
+composition always mounts them, the optional read can be tightened into `inject`.
+The split into modules of T1 leaves no residue: no duplicated file, no
+convenience re-export.
 
 ## Execution route
 
-`inline`. Motivo: un solo owner, file fortemente accoppiati e una sequenza con
-dipendenze reali (T4 dipende da T2, T5 da T4, T9 da T7); la delega non pagherebbe
-il costo di coordinamento. Fallback: nessuno necessario. Evidenza: mappa dei file
-e harness esistente letti in questa sessione.
-`User confirmation required: no` per l'esecuzione; serve solo il via dell'utente
-prima di scrivere codice, come concordato.
+`inline`. Reason: a single owner, tightly coupled files and a sequence with
+real dependencies (T4 depends on T2, T5 on T4, T9 on T7); delegation would not pay
+the coordination cost. Fallback: none needed. Evidence: map of the files
+and existing harness read in this session.
+`User confirmation required: no` for the execution; only the go-ahead of the user is needed
+before writing code, as agreed.
 
-## Checkpoint di esecuzione
+## Execution checkpoint
 
-Aggiornato a fine T2. Le scoperte qui sotto valgono per tutti i task restanti e
-vanno lette prima di ricominciare.
+Updated at the end of T2. The findings below hold for all the remaining tasks and
+must be read before starting again.
 
-### Fatto e verificato
+### Done and verified
 
-- **T1 — estrazione pura.** Fatto. `index.js` (entry + `Config`),
-  `lib/shared.js` (errori/log/body/id/home), `lib/directories.js` (la funzione
-  esistente, spostata senza modifiche di comportamento), `lib/relay.js` (nuovo).
-  Harness portato nel repo: `test/check-bundle.mjs`, `test/host-test.mjs`.
-  Evidenza: check bundle 8/8; test host **58/58**, identici al baseline misurato
-  eseguendo lo stesso test sul `index.js` pre-estrazione; route live 200/405/200/400.
-  Rafinamento rispetto alla tabella dei file: lo store resta in `lib/directories.js`
-  e la meccanica di scrittura atomica si estrae in `lib/shared.js` solo in **T6**,
-  quando esiste il secondo consumatore — estrarre prima sarebbe astrazione
-  speculativa.
-- **T2 — spina dorsale.** Fatto e provato dal vivo su 7 sessioni vive reali.
-  Consegna da `session-fc431156…` a `session-4801599a…` (workspace *SC AI
+- **T1 — pure extraction.** Done. `index.js` (entry + `Config`),
+  `lib/shared.js` (errors/log/body/id/home), `lib/directories.js` (the existing
+  feature, moved without behaviour changes), `lib/relay.js` (new).
+  Harness brought into the repo: `test/check-bundle.mjs`, `test/host-test.mjs`.
+  Evidence: check bundle 8/8; host tests **58/58**, identical to the baseline measured
+  by running the same test on the pre-extraction `index.js`; live routes 200/405/200/400.
+  Refinement with respect to the file table: the store stays in `lib/directories.js`
+  and the mechanics of the atomic write are extracted into `lib/shared.js` only in **T6**,
+  when the second consumer exists — extracting earlier would be speculative
+  abstraction.
+- **T2 — backbone.** Done and proven live on 7 real live sessions.
+  Delivery from `session-fc431156…` to `session-4801599a…` (workspace *SC AI
   AutoTrader*): `resolved: true`, `delivered: true`, `wasLive: true`,
-  `spliceFound: true`, `attributionFound: true`, e la traccia nel log del
-  destinatario `agent/inbox/spliced → turn/start → agent/inbox/spliced` con
-  `seq` che avanza (100 → 105). Tool visibile all'agente (`Tool/listTools`).
-  Test host: **71/71** (58 preesistenti + 13 nuovi).
-  Nota di infrastruttura: lo stub dell'harness teneva **un solo** listener per
-  evento e sovrascriveva quello delle directory quando il relay ha aggiunto il
-  suo; ora tiene una lista e i test sparano tutti i listener (`host.emit`).
+  `spliceFound: true`, `attributionFound: true`, and the trace in the log of the
+  recipient `agent/inbox/spliced → turn/start → agent/inbox/spliced` with
+  `seq` advancing (100 → 105). Tool visible to the agent (`Tool/listTools`).
+  Host tests: **71/71** (58 pre-existing + 13 new).
+  Infrastructure note: the stub of the harness kept **a single** listener per
+  event and overwrote the one of the directories when the relay added
+  its own; now it keeps a list and the tests fire all the listeners (`host.emit`).
 
-### Ricetta operativa: ricaricare la metà Host
+### Operational recipe: reloading the Host half
 
-**Una scrittura reale** in `C:\Users\ASUS\.dsh\profiles\desktop\cordis.patch.yml`
-fa riconciliare il profilo e **re-importa i moduli del bundle**, quindi il codice
-nuovo va in linea (verificato: prima 404, dopo 200). Una semplice modifica di
-`LastWriteTime` **non** basta. L'HMR non osserva il bundle collegato fuori dal
-profilo (`ignored: **/node_modules`, `root` risolto sulla base del profilo),
-quindi senza questo trucco le verifiche live dei task restanti fallirebbero.
-Pratica: aggiungere una riga vuota in coda al file e poi troncarlo alla
-dimensione originale (1263 byte), che è esattamente ciò che è stato fatto qui e
-lascia il profilo identico a com'era.
+**A real write** to `C:\Users\ASUS\.dsh\profiles\desktop\cordis.patch.yml`
+makes the profile reconcile and **re-imports the modules of the bundle**, so the new
+code goes online (verified: 404 before, 200 after). A simple change of
+`LastWriteTime` is **not** enough. HMR does not watch the bundle linked outside the
+profile (`ignored: **/node_modules`, `root` resolved on the basis of the profile),
+so without this trick the live verifications of the remaining tasks would fail.
+Practice: add an empty line at the end of the file and then truncate it to the
+original size (1263 bytes), which is exactly what was done here and
+leaves the profile identical to how it was.
 
-### Fatto e verificato — T3, T4, T5
+### Done and verified — T3, T4, T5
 
-- **T3 — identità e catalogo.** `lib/peers.js`: appartenenza al workspace dal
-  registro (fallback documentato per directory, coperto dai test), titolo dal
-  servizio titoli con cache invalidata su `session/title`, nome = etichetta
-  utente → titolo → id corto; risoluzione esatta su nome, poi id, poi sottostringa
-  unica, con rifiuto e candidati quando è ambigua.
-  **Prova dal vivo sui dati reali**:
+- **T3 — identity and catalogue.** `lib/peers.js`: membership of the workspace from the
+  registry (fallback documented per directory, covered by the tests), title from the
+  title service with a cache invalidated on `session/title`, name = user
+  label → title → short id; exact resolution on name, then id, then unique
+  substring, with refusal and candidates when it is ambiguous.
+  **Live proof on real data**:
   `GET /maestro/relay/probe?peers=session-fc431156…` → workspace *SC AI
-  AutoTrader* con `via=registry` e le pari nominate **MT5** e **cTrader** dai
-  loro titoli veri.
-- **T4 — i quattro strumenti.** `workspace_peers`, `tell_session`, `ask_session`,
-  `peer_changes`, registrati nello scope dell'agente (`toolMode: scoped`,
-  `tools: 4` su ognuna delle tre sessioni vive del workspace). Errori tipizzati:
+  AutoTrader* with `via=registry` and the peers named **MT5** and **cTrader** by
+  their real titles.
+- **T4 — the four tools.** `workspace_peers`, `tell_session`, `ask_session`,
+  `peer_changes`, registered in the scope of the agent (`toolMode: scoped`,
+  `tools: 4` on each of the three live sessions of the workspace). Typed errors:
   `relay-self`, `peer-unknown`, `peer-ambiguous`, `peer-subagent`,
-  `peer-not-live`, `relay-cycle`, `relay-limit`; precedenza: sé stessi → nome →
-  subagent → vivo → catena → tetto in volo → owner del resume.
-  `attach_changes` allega il riassunto dei file cambiati nell'ultimo turno del
-  richiedente (`workspaceChanges.summary` sull'evento `workspace/changes`), e
-  `peer_changes` legge gli ultimi turni chiusi senza svegliare nessuno.
-- **T5 — ritorno.** Il watcher segue il **turno che ha reclamato la richiesta**
-  rileggendo il log (`progressFrom` da `insertedSeq`), non lo stream di eventi:
-  una notifica persa non lascia più un relay appeso per sempre. La risposta è
-  l'ultimo testo dell'assistente di quel turno, consegnata al richiedente come
-  secondo relay. `ask_session` attende con timeout e degrada a `pending` invece
-  di fallire.
-- **Prova dal vivo del ciclo completo**: consegna da `session-67b8979b…` (sessione
-  reale ma **chiusa**, scelta di proposito) a `session-4801599a…` del workspace →
+  `peer-not-live`, `relay-cycle`, `relay-limit`; precedence: self → name →
+  subagent → live → chain → in-flight ceiling → resume owner.
+  `attach_changes` attaches the summary of the files changed in the last turn of the
+  requester (`workspaceChanges.summary` on the event `workspace/changes`), and
+  `peer_changes` reads the last closed turns without waking anyone.
+- **T5 — return.** The watcher follows the **turn that claimed the request**
+  by re-reading the log (`progressFrom` from `insertedSeq`), not the stream of events:
+  a lost notification no longer leaves a relay hanging forever. The answer is
+  the last assistant text of that turn, delivered to the requester as a
+  second relay. `ask_session` waits with a timeout and degrades to `pending` instead
+  of failing.
+- **Live proof of the full cycle**: delivery from `session-67b8979b…` (a real session
+  but **closed**, chosen on purpose) to `session-4801599a…` of the workspace →
   `delivered: true`, `spliceFound: true`, `attributionFound: true`,
-  `targetStatus: running`; entro 10 s il turno 3 del destinatario si chiude e il
-  probe riporta `settlement: relay#1 turn=3 text=[OK] delivered=False
-  reason=sender-not-live` — la risposta è stata catturata e il ritorno è stato
-  rifiutato **solo** perché il mittente non era vivo, quindi la prova non ha
-  svegliato nessuno.
-- **Test host: 104/104** (58 preesistenti + 13 della sonda + 33 nuovi), stabili su
-  tre esecuzioni consecutive, incluse le corse sull'ordine dei settle; un test
-  costa 5 s perché prova davvero la scadenza del timeout.
+  `targetStatus: running`; within 10 s turn 3 of the recipient closes and the
+  probe reports `settlement: relay#1 turn=3 text=[OK] delivered=False
+  reason=sender-not-live` — the answer was captured and the return was
+  refused **only** because the sender was not live, so the proof did not wake
+  anyone.
+- **Host tests: 104/104** (58 pre-existing + 13 of the probe + 33 new), stable over
+  three consecutive runs, including the races on the order of the settles; one test
+  costs 5 s because it really proves the expiry of the timeout.
 
-### Fatto e verificato — T6, T7
+### Done and verified — T6, T7
 
-- **T6 — registro durevole.** `lib/relay-store.js`:
+- **T6 — durable ledger.** `lib/relay-store.js`:
   `$DSH_HOME/maestro/workspace-relay.json`, schema
-  `{version:1, workspaces:{<chiave>:{hub, labels, settings, relays}}}` con la
-  chiave dell'id workspace (fallback path canonico, poi id sessione). La meccanica
-  del file (lettura memoizzata, scrittura atomica tmp+rename, stato "non
-  affidabile", scrittura serializzata) è ora **una sola** in `lib/shared.js`
-  (`createJsonFile`) e serve entrambe le funzioni: l'astrazione è stata fatta solo
-  quando il secondo consumatore è esistito. `relays` limitato agli ultimi 200.
-  Etichette e hub vengono da qui; i tetti effettivi sono
-  `{...default, ...settings}` con i default di deployment nella `Config` della riga
+  `{version:1, workspaces:{<key>:{hub, labels, settings, relays}}}` with the
+  key of the workspace id (fallback canonical path, then session id). The mechanics
+  of the file (memoized read, atomic write tmp+rename, "unreliable" state,
+  serialized write) are now **a single one** in `lib/shared.js`
+  (`createJsonFile`) and serve both features: the abstraction was made only
+  when the second consumer existed. `relays` limited to the last 200.
+  Labels and hub come from here; the effective ceilings are
+  `{...default, ...settings}` with the deployment defaults in the `Config` of the line
   (`relayMaxHops`, `relayMaxInFlight`, `relayAskTimeoutMs`, `relayStorePath`).
-  **Recupero al boot**: i relay rimasti `waiting` si riadottano e, se il turno si
-  era chiuso mentre l'app era spenta, la risposta si ricava dal log; se la sessione
-  non è viva, la voce si chiude come `expired` invece di sparire.
-- **T7 — route del pannello.** `GET /maestro/relay/peers`, `GET|PUT
-  /maestro/relay/config`, `GET /maestro/relay/ledger`. Le mutazioni **rifiutano**
-  i valori non validi (chiave sconosciuta, tetto fuori range, etichetta vuota, hub
-  non valido) invece di correggerli; un registro rotto risponde 503 e non viene mai
-  sovrascritto.
-- **Test host: 128/128**, stabili su due esecuzioni consecutive.
-- **Prova dal vivo** (dopo ricarica): `peers` → workspace *SC AI AutoTrader*
-  (`via=registry`), pari **MT5** e **cTrader**, `hub=null`, tetti 3/4,
+  **Recovery at boot**: the relays left `waiting` are re-adopted and, if the turn had
+  closed while the app was off, the answer is derived from the log; if the session
+  is not live, the entry closes as `expired` instead of disappearing.
+- **T7 — routes of the panel.** `GET /maestro/relay/peers`, `GET|PUT
+  /maestro/relay/config`, `GET /maestro/relay/ledger`. The mutations **refuse**
+  invalid values (unknown key, ceiling out of range, empty label, invalid hub)
+  instead of correcting them; a broken ledger answers 503 and is never
+  overwritten.
+- **Host tests: 128/128**, stable over two consecutive runs.
+- **Live proof** (after reload): `peers` → workspace *SC AI AutoTrader*
+  (`via=registry`), peers **MT5** and **cTrader**, `hub=null`, ceilings 3/4,
   `storeProblem=null`; `config` → `workspaceKey=workspace:ca3ea5c7…`; `ledger` → 0
-  relay. Scrittura reale provata con un valore **identico al default**
-  (`maxHops: 3`), poi ripulita (`maxHops: null`): il file è comparso con la sola
-  chiave del workspace vero, e un valore fuori range ha risposto **400**.
-- **Difetto trovato dai test, non dall'utente**: la ricostruzione al boot passava
-  `target.session` dove `safeSession` restituisce già la sessione, quindi la lettura
-  del log falliva in silenzio e il relay recuperato non veniva mai risposto. Corretto.
-- **Difetto trovato e corretto: i test scrivevano nel file dell'installazione.**
-  I primi giri dell'harness, non passando `relayStorePath`, hanno scritto due
-  record sintetici nel registro vero; il file conteneva **solo** quelli ed è stato
-  rimosso. Ora ogni host di test passa entrambi i percorsi dentro la cartella
-  temporanea (`configFor(name, storePath)`) e c'è una guardia che fallisce se un
-  host di test tocca il registro dell'installazione.
-- **Perché conta per il seguito**: qualunque nuovo host di test deve passare
-  `relayStorePath`, altrimenti sporca i dati dell'utente.
+  relay. Real write tried with a value **identical to the default**
+  (`maxHops: 3`), then cleaned up (`maxHops: null`): the file appeared with the only
+  key of the real workspace, and a value out of range answered **400**.
+- **Defect found by the tests, not by the user**: the reconstruction at boot passed
+  `target.session` where `safeSession` already returns the session, so the reading
+  of the log failed silently and the recovered relay was never answered. Fixed.
+- **Defect found and fixed: the tests were writing into the file of the installation.**
+  The first runs of the harness, not passing `relayStorePath`, wrote two
+  synthetic records into the real ledger; the file contained **only** those and has been
+  removed. Now every test host passes both paths inside the temporary
+  folder (`configFor(name, storePath)`) and there is a guard that fails if a
+  test host touches the ledger of the installation.
+- **Why it matters for what follows**: any new test host must pass
+  `relayStorePath`, otherwise it dirties the data of the user.
 
-### Fatto e verificato — T8, T10 (e stato di T9, T11)
+### Done and verified — T8, T10 (and state of T9, T11)
 
-- **T8 — contesto di prompt.** Ogni sessione del workspace riceve un contesto
-  `maestro-workspace-peers` (order 121) registrato **nel proprio scope**: elenca le
-  pari con nome, ruolo, stato e marcatore dell'hub, nomina i quattro strumenti,
-  rimanda a `workspace_peers` per la lista viva e impone di chiedere alla persona
-  quando un nome è ignoto o ambiguo; la sessione designata come hub riceve il
-  mandato di coordinamento. Il testo è **sincrono per contratto** (le sezioni di
-  prompt non possono attendere), quindi viene composto in una cache e ricostruito
-  quando cambia qualcosa che nomina le pari: `session/title`, un agente creato o
-  disposto, una `PUT` di configurazione. Una cache stantia non può ingannare: gli
-  strumenti leggono sempre la lista viva.
-  **Prova dal vivo**: le tre sessioni del workspace *SC AI AutoTrader* hanno un
-  notice di 462–469 caratteri; la mia sessione, il cui workspace non ha altre
-  sessioni, ne ha **0** — la regola "niente pari, niente rumore" funziona.
-- **T10 — doc, manifest, versione.** Versione **0.2.0**; `files` include `lib` ed
-  esclude `docs/aegis` e `test`; `scripts.test` esegue il harness; README e
-  `locale/en.json` documentano entrambe le capacità (tabella dei quattro strumenti,
-  route del pannello, limiti del relay, due file durevoli distinti, confine di
-  fiducia locale); **il probe di sviluppo è stato rimosso** e una guardia nel
-  check-bundle fallisce se un modulo lo rimette.
-  Verifica: check bundle tutto verde (incluse le nuove asserzioni su `files` e sul
-  probe), host **127/127**, e dal vivo `relay/peers` 200, `relay/config` 200,
-  `relay/probe` **404**, `session-directories` 200 (la funzione esistente intatta).
-- **T9 — non fatto.** Il client (voce "Maestro…" nel menu contestuale del workspace
-  e pannello) resta l'unica fetta: richiede la sonda sulle API client
-  (`contextMenu` families, slot e token) e un contesto fresco per scrivere il
-  pannello senza degradarlo. Il client attuale è **intatto**: il controllo
-  Directories e il suo pannello continuano a funzionare.
-- **T11 — parzialmente fatto.** Le parti automatiche sono verdi (harness, route live,
-  regressione sulle directory). Mancano: il **ciclo completo con mittente vivo**
-  (la risposta che risveglia il richiedente) e il giro visivo, che richiedono la
-  partecipazione della persona su due sessioni reali.
+- **T8 — prompt context.** Every session of the workspace receives a context
+  `maestro-workspace-peers` (order 121) registered **in its own scope**: it lists the
+  peers with name, role, state and the hub marker, names the four tools,
+  points to `workspace_peers` for the live list and requires asking the person
+  when a name is unknown or ambiguous; the session designated as hub receives the
+  coordination mandate. The text is **synchronous by contract** (the sections of
+  prompt cannot wait), so it is composed into a cache and rebuilt
+  when something that names the peers changes: `session/title`, an agent created or
+  disposed, a `PUT` of configuration. A stale cache cannot mislead: the
+  tools always read the live list.
+  **Live proof**: the three sessions of the workspace *SC AI AutoTrader* have a
+  notice of 462–469 characters; my session, whose workspace has no other
+  sessions, has **0** — the rule "no peers, no noise" works.
+- **T10 — docs, manifest, version.** Version **0.2.0**; `files` includes `lib` and
+  excludes `docs/aegis` and `test`; `scripts.test` runs the harness; README and
+  `locale/en.json` document both capabilities (table of the four tools,
+  routes of the panel, limits of the relay, two distinct durable files, local trust
+  boundary); **the development probe has been removed** and a guard in the
+  check-bundle fails if a module puts it back.
+  Verification: check bundle all green (including the new assertions on `files` and on the
+  probe), host **127/127**, and live `relay/peers` 200, `relay/config` 200,
+  `relay/probe` **404**, `session-directories` 200 (the existing feature intact).
+- **T9 — not done.** The client ("Maestro…" item in the context menu of the workspace
+  and panel) remains the only slice: it requires the probe on the client APIs
+  (`contextMenu` families, slots and tokens) and a fresh context to write the
+  panel without degrading it. The current client is **intact**: the control
+  Directories and its panel keep working.
+- **T11 — partially done.** The automatic parts are green (harness, live routes,
+  regression on the directories). Missing: the **full cycle with a live sender**
+  (the answer that wakes the requester) and the visual round, which require the
+  participation of the person on two real sessions.
 
-### Non ancora verificato
+### Not yet verified
 
-- Il ciclo end-to-end con mittente vivo: criterio di accettazione di T11.
-- La scrittura del ledger durante una consegna viva non è ancora stata osservata
-  (è coperta dai test e dalle route).
-- `peer_changes` e `attach_changes` leggono il log intero per trovare l'ultimo
-  `workspace/changes`: corretto, non economico su sessioni molto grandi.
-- Nessuna verifica visiva del pannello client: non esiste ancora.
+- The end-to-end cycle with a live sender: acceptance criterion of T11.
+- The writing of the ledger during a live delivery has not yet been observed
+  (it is covered by the tests and by the routes).
+- `peer_changes` and `attach_changes` read the whole log to find the last
+  `workspace/changes`: correct, not cheap on very large sessions.
+- No visual verification of the client panel: it does not exist yet.
 
-### T9 — brief operativo (Host fatto, client da scrivere)
+### T9 — operational brief (Host done, client to write)
 
-**Host: fatto.** Le tre route accettano ora `workspaceId` **oppure** `sessionId`
-(`panelScope` in `lib/relay.js`), perché il pannello si apre dalla riga del
-workspace, che non è una sessione. `peerCatalogue` esclude il chiamante;
-`workspaceCatalogue` (in `lib/peers.js`) elenca **tutti** i membri, ed è quello che
-serve al pannello. Verificato: harness **130/130** e dal vivo
-`GET /maestro/relay/peers?workspaceId=<id>` → `ok`, **3 peer**, titolo *SC AI
-AutoTrader*; un `workspaceId` inesistente → 404; `PUT /maestro/relay/config` con
-`workspaceId` scrive il record giusto.
+**Host: done.** The three routes now accept `workspaceId` **or** `sessionId`
+(`panelScope` in `lib/relay.js`), because the panel opens from the line of the
+workspace, which is not a session. `peerCatalogue` excludes the caller;
+`workspaceCatalogue` (in `lib/peers.js`) lists **all** the members, and that is what the
+panel needs. Verified: harness **130/130** and live
+`GET /maestro/relay/peers?workspaceId=<id>` → `ok`, **3 peer**, title *SC AI
+AutoTrader*; a nonexistent `workspaceId` → 404; `PUT /maestro/relay/config` with
+`workspaceId` writes the right record.
 
-**Client: da scrivere, con questi fatti già sondati** (non serve ri-sondarli):
+**Client: to write, with these facts already probed** (no need to re-probe them):
 
-- il servizio client è **`ctx.contextMenus`** (`ctx.provide('contextMenus', …)` in
-  `dsh-client-ui-context-menu/src/client/index.ts:134`), quindi `inject` del bundle
-  client deve nominarlo accanto a `slots`; leggerlo con `ctx.get('contextMenus')`
-  per degradare invece di rompere se manca.
-- `contextMenus.register({ id, target, order, observe?, resolve })` dove
-  `target: 'workspace'` e `resolve(target, signal)` restituisce `MenuAction[]`.
-- il target della famiglia `workspace` è
+- the client service is **`ctx.contextMenus`** (`ctx.provide('contextMenus', …)` in
+  `dsh-client-ui-context-menu/src/client/index.ts:134`), so the `inject` of the client
+  bundle must name it next to `slots`; read it with `ctx.get('contextMenus')`
+  to degrade instead of breaking if it is missing.
+- `contextMenus.register({ id, target, order, observe?, resolve })` where
+  `target: 'workspace'` and `resolve(target, signal)` returns `MenuAction[]`.
+- the target of the family `workspace` is
   `{ workspaceId, path, displayTitle }`
   (`dsh-client-ui-workspace/src/client/contract/slots.ts:60-65`).
-- `MenuAction` è `{ id, label, icon?: { key, src? }, disabled?, danger?, run?() }`
-  (`dsh-client-ui-context-menu/src/client/types.ts:78-84`); l'icona è una chiave
-  esistente fra i glifi del menu.
-- le route per il pannello sono `PEERS_ROUTE`, `CONFIG_ROUTE`, `LEDGER_ROUTE`
-  (esportate da `lib/relay.js`) e accettano `?workspaceId=`; `PUT` accetta
-  `{ workspaceId, hub?, labels?, settings? }` con `labels` che **sostituisce**
-  l'intera mappa.
+- `MenuAction` is `{ id, label, icon?: { key, src? }, disabled?, danger?, run?() }`
+  (`dsh-client-ui-context-menu/src/client/types.ts:78-84`); the icon is an existing
+  key among the glyphs of the menu.
+- the routes for the panel are `PEERS_ROUTE`, `CONFIG_ROUTE`, `LEDGER_ROUTE`
+  (exported by `lib/relay.js`) and accept `?workspaceId=`; `PUT` accepts
+  `{ workspaceId, hub?, labels?, settings? }` with `labels` that **replaces**
+  the whole map.
 
-**Da consegnare**: voce “Maestro…” (id `maestro.relay.open`, order ~120) che apre
-un pannello `shell.overlay` con l'elenco dei membri (nome, ruolo, vivo, hub), i
-campi per nome e ruolo, la scelta dell'hub, i tre tetti, il registro degli ultimi
-relay, la disciplina già usata dal pannello Directories (`aria-modal`, focus trap,
-ripristino del focus, reset alla chiusura, solo token di tema, dizionari EN+IT) e le
-chiavi nuove in `locale/en.json`. Verifica: `cordis_inspect` client per lo slot
-occupato, harness del check-bundle, e giro visivo — che l'utente deve guardare.
+**To deliver**: a “Maestro…” item (id `maestro.relay.open`, order ~120) that opens
+a `shell.overlay` panel with the list of the members (name, role, live, hub), the
+fields for name and role, the choice of the hub, the three ceilings, the ledger of the last
+relays, the discipline already used by the Directories panel (`aria-modal`, focus trap,
+focus restore, reset on close, only theme tokens, EN+IT dictionaries) and the
+new keys in `locale/en.json`. Verification: client `cordis_inspect` for the occupied
+slot, harness of the check-bundle, and visual round — which the user must watch.
 
-### Effetti collaterali dichiarati su dati dell'utente
+### Declared side effects on data of the user
 
-In T2 è stata consegnata **una** richiesta etichettata come prova tecnica alla
-sessione `session-4801599a…` (cAlgo/cTrader) del workspace *SC AI AutoTrader*,
-che ha eseguito un turno per rispondere `OK`. Nessun file è stato modificato in
-quel workspace. Il file di patch del profilo è stato riportato a 1263 byte.
-
----
-
-## Emendamento 2026-11-27 (sera) — ritiro dello strato dei nomi
-
-Su richiesta dell'utente il pannello non introduce piu' un secondo nome: **la
-sessione e' indirizzata dal suo titolo**, che e' gia' l'identita' che la persona
-vede nella barra laterale, e il campo **ruolo e' stato ritirato**. Conseguenze,
-applicate qui e non nel piano sopra (che resta il verbale della prima consegna):
-
-- `labels` non esiste piu' nello schema del file durevole: il lettore **ignora**
-  la mappa lasciata dalle versioni precedenti, il primo salvataggio successivo la
-  toglie dal disco, e `readConfigPatch` **rifiuta** la chiave ritirata invece di
-  accettarla in silenzio.
-- `entryFor`/`describePeer`/`composeNotice`/`nameOf` usano il solo titolo (con
-  l'id corto come ripiego finche' un titolo non esiste), e la risoluzione resta
-  esatta sul nome, poi sull'id, poi su una sottostringa unica.
-- Il pannello mostra titolo, id corto, stato e la scelta dell'hub; l'id corto ora
-  toglie il prefisso `session-`, che da solo non distingueva nulla.
-- L'hub, i tetti e il registro restano invariati: sono l'unica configurazione che
-  la persona scrive.
-
-Verifica: harness `check-bundle`, **133/133** controlli host (fra cui il rifiuto
-della chiave ritirata e il caricamento di un file che la contiene ancora), e
-controllo statico di classi/testi del client.
-
-### Emendamento 2026-11-27 (sera, secondo) — hub predefinito
-
-L'hub non va piu' configurato: se la persona non ne sceglie uno, **l'hub e' la
-prima sessione creata nel workspace**. Il registro tiene `sessionIds` in ordine di
-visualizzazione e antepone la sessione quando si aggancia (verificato in
-`dsh-workspace/src/entity.ts`), quindi "la prima creata" e' **l'ultima voce**
-dell'elenco. La scelta salvata vince finche' quella sessione e' ancora un membro;
-se e' uscita dal workspace si ricade sul predefinito. La risoluzione vive in
-`effectiveHub` (`lib/peers.js`) ed e' l'unica sede: la usano la notice, i quattro
-strumenti, la rotta delle pari e la lettura della configurazione, cosi' il
-pannello mostra gia' selezionato l'hub che vale davvero.
-
-### Emendamento 2026-11-27 (sera, terzo) — la consegna avvia la sessione
-
-Difetto osservato in uso: l'hub, incaricato di dare istruzioni alla sessione
-"Web", non ha delegato e ha fatto il lavoro lui. Causa: il percorso di consegna
-si fermava su `isLive()` — l'agente in memoria — **prima** di chiedere al
-`sessionController`, e rispondeva `peer-not-live`. Ma il contratto dell'host dice
-`resolveAgent`: *"Resolve **or resume** one ordinary Session"*, e il suo errore
-tipizzato non ha alcun caso "non viva": la porta in memoria non era la condizione
-giusta per consegnare. Rimosso il cancello: ora `resolveAgent` avvia la sessione
-dormente e la consegna riesce, con `woken: true` nel risultato dello strumento e
-nel messaggio d'errore del caso rifiutato. `peer_changes` resta l'unico strumento
-che non avvia nulla (legge solo una sessione gia' aperta, con il motivo
-`changes-not-loaded`, ritirando `peer-not-live` che nessuno produce piu').
-
-Il testo della notice e le descrizioni degli strumenti ora dicono che una sessione
-non aperta viene avviata quando le si scrive; l'harness di prova modella il
-controller reale (resolve-or-resume, con `agent/created` emesso), e il controllo
-"una sessione chiusa viene rifiutata invece che svegliata" e' diventato "viene
-avviata e riceve il relay". Verifica: **140/140** controlli host.
-
-#### Esito della sonda (rimossa)
-
-La sonda temporanea in `client.js` registrava, come occupante di uno slot keyed mai
-dispacciato, se il servizio del menu esisteva **al momento dell'applicazione**.
-Letture: `warm` su ogni riapplicazione a caldo (ricarica del profilo) e **`cold`
-sul primo avvio vero della pagina**, cioe' la corsa ipotizzata esiste davvero:
-prima della correzione la voce spariva in quel caso. Sonda rimossa, con un grep
-che non lascia residui; il controllo del bundle ora pretende la forma che attende
-(`ctx.inject(['contextMenus'])`) e **rifiuta** la lettura singola che causava il
-difetto, cosi' la regressione non puo' rientrare in silenzio.
+In T2 **one** request labelled as a technical proof was delivered to the
+session `session-4801599a…` (cAlgo/cTrader) of the workspace *SC AI AutoTrader*,
+which ran a turn to answer `OK`. No file was modified in
+that workspace. The patch file of the profile was restored to 1263 bytes.
 
 ---
 
-## Emendamento 4 � fan-out parallelo (2026-11-30, versione 0.3.0)
+## Amendment 2026-11-27 (evening) — retirement of the name layer
 
-**Difetto osservato.** L'hub di un workspace con tre sessioni ha chiesto un check a
-ciascuna, ma le richieste sono partite **in serie**: una, la risposta, poi la
-successiva.
+At the request of the user the panel no longer introduces a second name: **the
+session is addressed by its title**, which is already the identity that the person
+sees in the sidebar, and the **role field has been retired**. Consequences,
+applied here and not in the plan above (which remains the record of the first delivery):
 
-**Causa, in due strati.** (1) Il modello usava `ask_session`, che attende, una volta
-per sessione. (2) Anche raggruppando le chiamate in un unico step, il driver del
-Harness le avrebbe comunque serializzate: `@deepseek-ai/dsh-tools/lib/pipeline.js`
-tratta una chiamata come `parallel` **solo** se la definizione dichiara
-`isConcurrencySafe` (ometterla, eccezione o valore diverso da `true` significa
-`exclusive`), e il tetto per step e' `maxParallelToolCalls` di
-`@deepseek-ai/dsh-agent-loop` (default **10**). I quattro strumenti del relay non
-dichiaravano nulla.
+- `labels` no longer exists in the schema of the durable file: the reader **ignores**
+  the map left by previous versions, the first subsequent save removes it
+  from disk, and `readConfigPatch` **refuses** the retired key instead of
+  accepting it silently.
+- `entryFor`/`describePeer`/`composeNotice`/`nameOf` use the title only (with
+  the short id as a fallback until a title exists), and the resolution stays
+  exact on the name, then on the id, then on a unique substring.
+- The panel shows title, short id, state and the choice of the hub; the short id now
+  drops the prefix `session-`, which by itself distinguished nothing.
+- The hub, the ceilings and the ledger stay unchanged: they are the only configuration that
+  the person writes.
 
-**Decisione.** Tre parti, tutte nel relay.
-1. Ogni definizione e' restituita da `toolDefinitions` con
-   `isConcurrencySafe: () => true` (una sola mappa, cosi' uno strumento aggiunto in
-   seguito non puo' dimenticarla). Le due letture non toccano stato; una consegna
-   prende il proprio posto in volo **in modo sincrono**.
-2. La guardia in volo e' diventata una prenotazione: prima si controllava il numero
-   di relay in attesa e si registrava il nuovo `pending` solo **dopo** la consegna,
-   con `await` in mezzo, quindi due consegne partite nello stesso step potevano
-   sfondare `relayMaxInFlight`. Ora `countInFlight` e `deps.pending.set` sono
-   adiacenti e sincroni, e la voce viene rimossa se la costruzione del messaggio o
-   il `followup` falliscono.
-3. Strumento nuovo **`ask_sessions`**: una chiamata, fino a 8 destinatari con il
-   proprio task, consegna in parallelo (`Promise.all` prima di ogni attesa), un solo
-   timeout per l'insieme e un risultato per sessione (`answered` | `pending` |
-   `refused`). Un nome sbagliato e' riportato sulla propria voce e non fa cadere il
-   resto del gruppo.
+Verification: harness `check-bundle`, **133/133** host checks (including the refusal
+of the retired key and the loading of a file that still contains it), and a
+static check of classes/texts of the client.
 
-La notice dice le due forme: `ask_sessions` per raccogliere tutto e scrivere un
-report unico, `tell_session` (una chiamata per sessione, nello stesso step) per
-riportare le risposte man mano. Il caso streaming non ha richiesto strumenti nuovi,
-perche' `tell_session` non attende.
+### Amendment 2026-11-27 (evening, second) — default hub
 
-**Verifica.** Host **151/151** (erano 140): fra i nuovi controlli, "ogni strumento si
-dichiara sicuro accanto a una chiamata sorella", "la consegna raggiunge tutte le
-sessioni prima di attendere qualunque risposta", "un bersaglio rifiutato non ferma
-il gruppo", "due consegne in uno step non possono prendere entrambe l'ultimo posto
-in volo". I due controlli chiave sono stati provati **al negativo** su una copia del
-repo: senza la dichiarazione tutti e cinque gli strumenti risultano `undefined`, e
-con un `await` fra controllo e registrazione entrambe le consegne riescono
-(`["answered","answered"]`) invece di una sola. Bundle **11/11**. Sul processo in
-esecuzione `cordis_inspect_query` (provider `Tool`) elenca ora `ask_sessions` con lo
-schema completo e le descrizioni aggiornate: la ricarica del lato Host e' reale, non
-solo verificata nei test isolati.
+The hub is no longer configured: if the person does not choose one, **the hub is the
+first session created in the workspace**. The registry keeps `sessionIds` in display
+order and prepends the session when it joins (verified in
+`dsh-workspace/src/entity.ts`), so "the first created" is **the last entry**
+of the list. The saved choice wins as long as that session is still a member;
+if it has left the workspace we fall back on the default. The resolution lives in
+`effectiveHub` (`lib/peers.js`) and is the only place: it is used by the notice, the four
+tools, the route of the peers and the reading of the configuration, so the
+panel already shows selected the hub that really counts.
 
-**Limite dichiarato.** Ogni richiesta del gruppo occupa un proprio posto in volo:
-un fan-out piu' largo di `relayMaxInFlight` (default 4) viene rifiutato con
-l'indicazione di alzare il limite dal pannello. Nessun fan-out reale e' stato
-lanciato sulle sessioni dell'utente: la prima esecuzione end-to-end e' sua.
+### Amendment 2026-11-27 (evening, third) — delivery starts the session
 
----
+Defect observed in use: the hub, tasked with giving instructions to the session
+"Web", did not delegate and did the work itself. Cause: the path of delivery
+stopped on `isLive()` — the agent in memory — **before** asking the
+`sessionController`, and answered `peer-not-live`. But the contract of the host says
+`resolveAgent`: *"Resolve **or resume** one ordinary Session"*, and its typed error
+has no "not live" case: the door in memory was not the right
+condition for delivering. The gate was removed: now `resolveAgent` starts the
+dormant session and the delivery succeeds, with `woken: true` in the result of the tool and
+in the error message of the refused case. `peer_changes` remains the only tool
+that starts nothing (it reads only an already open session, with the reason
+`changes-not-loaded`, retiring `peer-not-live` which nobody produces any more).
 
-## Emendamento 5 � la risposta di un relay (2026-11-30, versione 0.3.2)
+The text of the notice and the descriptions of the tools now say that a session
+that is not open is started when it is written to; the test harness models the real
+controller (resolve-or-resume, with `agent/created` emitted), and the check
+"a closed session is refused instead of woken" has become "it is
+started and receives the relay". Verification: **140/140** host checks.
 
-**Difetto.** Nel workspace "Souffleur" l'hub ("Team leader") ha chiesto alle sessioni
-"Windows" e "Web" quale fosse il loro mandato. Le sessioni hanno risposto davvero, in
-turni propri (Windows: turni 40, 41, 42), ma l'hub ha ricevuto **per tutte e tre le
-richieste il testo del turno 1** della sessione ("Letto `AGENTS.md` (185 righe)�") e ha
-concluso "NESSUN MANDATO".
+#### Probe outcome (removed)
 
-**Causa.** La ledger registrava `insertedSeq` corretti (3576, 3584, 3592 = le splice
-reali), e rigiocando `answerFrom` su quei valori il turno esce giusto (40, 41, 42). Ma
-il pending viene iscritto in `deps.pending` **prima** di conoscere la posizione, perche'
-quell'iscrizione e' la prenotazione del posto in volo introdotta nella 0.3.0: il
-segnaposto era `insertedSeq: 0`, e `0` per `snapshotEvents` significa "dall'inizio del
-log". Bastava quindi un evento tracciato della sessione (un `assistant/message` o uno
-`step/end` del turno gia' in corso) nella finestra fra l'iscrizione e l'assegnazione
-della posizione: `progressFrom(session, 0)` trovava il turno 1, lo vedeva concluso e
-`settleRelay` chiudeva il relay con il testo di quel turno. La sessione era occupata,
-quindi la finestra si presentava a ogni richiesta; su una sessione ferma non si
-presentava, ed e' il motivo per cui nel workspace "SC AI AutoTrader" la correlazione
-era corretta (#20 turno 3, #21 turno 6, #22 turno 33). Regressione introdotta dalla
-0.3.0, non un difetto preesistente.
-
-**Riparazione (proprietario: la correlazione del relay).**
-1. Il pending nasce in stato `arming`, che il tracciatore ignora (`state !== 'waiting'`),
-   e passa a `waiting` solo quando la posizione e' nota. La prenotazione del posto in
-   volo resta atomica: `countInFlight` conta `waiting` e `arming`.
-2. Il segnaposto e' `null`, e `answerFrom`/`progressFrom` rifiutano una posizione che
-   non sia un intero: una posizione ignota non e' piu' "l'inizio del log".
-3. Un relay ripreso dalla ledger a un riavvio senza posizione viene chiuso `expired`
-   con motivo `request-position-unknown`, invece di restare in volo per sempre.
-
-**Verifica.** Host **153/153** (erano 152). La riproduzione e' un controllo nuovo: una
-sessione con un turno 1 gia' chiuso, un evento tracciato emesso *dentro* la consegna
-(come fa una sessione che sta lavorando) e poi il turno 2 con la risposta vera. Prima
-della riparazione il controllo falliva con `answer: "primo turno: nessun mandato
-dichiarato"`; ora restituisce "il mandato vero". Il controllo della ripresa della
-ledger e' stato provato al negativo su una copia del repo: senza la guardia la voce
-resta `waiting`. Bundle 12/12.
-
-**Limite dichiarato.** Le risposte sbagliate gia' registrate restano nella ledger e nei
-chat: la riparazione vale dalle richieste successive, nessuna risposta passata viene
-riscritta.
+The temporary probe in `client.js` registered, as the occupant of a keyed slot never
+dispatched, whether the menu service existed **at the moment of the application**.
+Readings: `warm` on every hot reapplication (reload of the profile) and **`cold`
+on the first real start of the page**, that is, the hypothesized race really exists:
+before the fix the item disappeared in that case. Probe removed, with a grep
+that leaves no residue; the check of the bundle now demands the shape it expects
+(`ctx.inject(['contextMenus'])`) and **refuses** the single read that caused the
+defect, so the regression cannot come back silently.
 
 ---
 
-## Emendamento 6 � la rotta passa dall'hub (2026-12-02, versione 0.4.0)
+## Amendment 4 - parallel fan-out (2026-11-30, version 0.3.0)
 
-**Difetto osservato.** Le sessioni si parlano fra loro scavalcando il team leader, e
-queste conversazioni non richieste interrompono il flusso di sviluppo.
+**Defect observed.** The hub of a workspace with three sessions asked each of them
+for a check, but the requests went out **in series**: one, the answer, then the
+next one.
 
-**Evidenza (ledger reale).** 15 richieste `Windows -> Web` nel workspace "Souffleur" e 7
-`cTrader -> MT5` / `cTrader -> Web server` in "SC AI AutoTrader": in tutte e 22 l'hub non
-e' nessuno dei due capi. In un caso il mittente si presenta perfino come "l'hub" nel
-testo del messaggio. Le coppie che si cercano sono quelle che condividono
-un'interfaccia, quindi la conversazione nasce da un bisogno reale ma passa fuori dal
-coordinatore scelto dalla persona.
+**Cause, in two layers.** (1) The model used `ask_session`, which waits, once
+per session. (2) Even grouping the calls into a single step, the driver of the
+Harness would have serialized them anyway: `@deepseek-ai/dsh-tools/lib/pipeline.js`
+treats a call as `parallel` **only** if the definition declares
+`isConcurrencySafe` (omitting it, an exception or a value other than `true` means
+`exclusive`), and the ceiling per step is `maxParallelToolCalls` of
+`@deepseek-ai/dsh-agent-loop` (default **10**). The four tools of the relay declared
+nothing.
 
-**Causa.** La regola esisteva solo come testo della notice ("coordinate through the
-designated hub"): nessun cancello nella consegna. Un modello che decide di chiedere al
-collega non trovava ostacoli � e `composeNotice` lo invitava anzi a "chiedere a uno di
-loro". Non era un errore di codice ma un divario fra la promessa e l'implementazione.
+**Decision.** Three parts, all in the relay.
+1. Every definition is returned by `toolDefinitions` with
+   `isConcurrencySafe: () => true` (a single map, so a tool added
+   later cannot forget it). The two reads do not touch state; a delivery
+   takes its own in-flight place **synchronously**.
+2. The in-flight guard has become a reservation: before, the number
+   of waiting relays was checked and the new `pending` was recorded only **after**
+   the delivery, with an `await` in between, so two deliveries started in the same step could
+   breach `relayMaxInFlight`. Now `countInFlight` and `deps.pending.set` are
+   adjacent and synchronous, and the entry is removed if the construction of the message or
+   the `followup` fail.
+3. New tool **`ask_sessions`**: one call, up to 8 recipients with their
+   own task, parallel delivery (`Promise.all` before every wait), a single
+   timeout for the whole set and one result per session (`answered` | `pending` |
+   `refused`). A wrong name is reported on its own entry and does not bring down the
+   rest of the group.
 
-**Decisione (dell'utente).** Default chiuso: la rotta passa dall'hub.
+The notice says the two forms: `ask_sessions` to gather everything and write a
+single report, `tell_session` (one call per session, in the same step) to
+report the answers as they come. The streaming case required no new tools,
+because `tell_session` does not wait.
 
-**Riparazione (proprietario: la consegna).** Chiave di riga `relayHubOnly` (default
-`true`); in `deliverRelay`, accanto alle guardie di catena e di posto in volo, un relay
-passa solo se l'hub e' a uno dei due capi. La gamba di ritorno non e' una consegna e
-resta intatta. La notice segue la regola invece di contraddirla (a un membro: "puoi
-rivolgerti solo all'hub"; all'hub: "le altre passano da te"). Un rifiuto viene registrato
-nella ledger con stato `refused` e motivo `not-through-hub`, cosi' il tentativo si vede
-nel pannello e non interrompe nessuna chat; il pannello mostra l'etichetta e la
-spiegazione. Il vocabolario degli stati del registro passa da tre a quattro valori.
+**Verification.** Host **151/151** (they were 140): among the new checks, "every tool
+declares itself safe next to a sibling call", "delivery reaches all the
+sessions before waiting for any answer", "a refused target does not stop
+the group", "two deliveries in one step cannot both take the last place
+in flight". The two key checks were proven **in the negative** on a copy of the
+repo: without the declaration all five tools come out `undefined`, and
+with an `await` between check and registration both deliveries succeed
+(`["answered","answered"]`) instead of only one. Bundle **11/11**. On the running
+process `cordis_inspect_query` (provider `Tool`) now lists `ask_sessions` with the
+full schema and the updated descriptions: the reload of the Host side is real, not
+only verified in isolated tests.
 
-**Verifica.** Host **159/159** (erano 153). I fixture che provano la mesh dichiarano ora
-`relayHubOnly: false`, che documenta il modo aperto; i nuovi controlli provano il rifiuto
-fra membri, il membro che puo' scrivere all'hub, l'hub che puo' scrivere a chiunque, la
-voce `refused` nella ledger e le due varianti della notice. Il controllo chiave e' stato
-provato al negativo su una copia del repo: disattivando il cancello la richiesta fra due
-membri viene consegnata e tre controlli falliscono. Bundle 12/12 (la validazione della
-Config accetta `relayHubOnly` booleano, rifiuta il resto e ha il default chiuso).
+**Declared limit.** Every request of the group occupies its own place in flight:
+a fan-out wider than `relayMaxInFlight` (default 4) is refused with
+the indication to raise the limit from the panel. No real fan-out has been
+launched on the sessions of the user: the first end-to-end run is his.
 
-**Limite dichiarato.** Il plugin governa il relay: due sessioni dello stesso progetto
-possono ancora scambiarsi informazioni con un file condiviso o una shell, e li' non c'e'
-cancello. La chiusura vale dalle richieste successive alla ricarica del plugin.
+---
 
-**Aggiunta (stessa giornata).** L'interruttore doveva essere per singolo workspace, non
-di deployment: `hubOnly` entra nella mappa delle impostazioni del workspace (con
-`SWITCHES` accanto a `LIMIT_RANGE` per i valori booleani) e il pannello lo espone come
-casella, mentre la riga di config resta il default. Nello stesso passaggio la patch delle
-impostazioni e' diventata una vera patch: tocca solo le chiavi che nomina e un `null`
-cancella esattamente quella chiave. Prima sostituiva l'intera mappa, quindi accendere la
-rotta dal pannello avrebbe cancellato i limiti numerici del workspace � e, peggio, un
-`null` sarebbe finito *dentro* la mappa, dove `{...defaults, ...stored}` lo avrebbe
-riportato come valore: `limits.hubOnly === true` falso, cioe' default di sicurezza perso
-in silenzio e rotta di nuovo aperta. Verifica: host **166/166** (erano 159); il controllo
-"cancellare l'interruttore lascia in pace gli altri limiti di quel workspace" e' stato
-provato al negativo ripristinando la sostituzione, e tre controlli sono diventati rossi,
-incluso quello che pretende il default chiuso dopo il `null`.
+## Amendment 5 - the answer of a relay (2026-11-30, version 0.3.2)
 
-## Emendamento 7 - la risposta appartiene al turno che l'ha letta (2026-12-04, versione 0.5.1)
+**Defect.** In the workspace "Souffleur" the hub ("Team leader") asked the sessions
+"Windows" and "Web" what their mandate was. The sessions really answered, in
+their own turns (Windows: turns 40, 41, 42), but the hub received **for all three
+requests the text of turn 1** of the session ("Read `AGENTS.md` (185 lines)...") and
+concluded "NO MANDATE".
 
-**Sintomo, dal workspace "SC AI AutoTrader".** Il team leader ha chiesto tre cose a MT5
-(relay #76, #78, #80; l'ultima un ORDINE DI STOP del proprietario) e ha ricevuto tre
-volte lo stesso testo: il report del turno 27. La ledger riporta `turn: 27` per tutte e
-tre e lo stesso `at` al millisecondo (1796293165818): un solo `turn/end` ha chiuso tre
-relay. Il log di MT5 mostra cosa era successo davvero: i tre messaggi sono stati accodati
-in `agent/inbox/spliced` (seq 2563, 2590, 2656) mentre la sessione era dentro il turno 26
-- che il proprietario ha interrotto (`turn/end`, `aborted`/`user`) - e poi letti uno per
-turno: 27 (#76), 28 (#78), 29 (#80). Al turno 29 MT5 ha risposto esattamente `fermato`,
-cioe' l'ordine di stop era stato eseguito; il plugin lo aveva pero' gia' chiuso alle
-10:19:25 con il testo del turno 27, prima che il turno 29 esistesse.
+**Cause.** The ledger recorded correct `insertedSeq` (3576, 3584, 3592 = the real
+splices), and replaying `answerFrom` on those values the turn comes out right (40, 41, 42). But
+the pending is written into `deps.pending` **before** knowing the position, because
+that write is the reservation of the place in flight introduced in the 0.3.0: the
+placeholder was `insertedSeq: 0`, and `0` for `snapshotEvents` means "from the beginning of the
+log". A tracked event of the session was therefore enough (an `assistant/message` or a
+`step/end` of the turn already in progress) in the window between the write and the assignment
+of the position: `progressFrom(session, 0)` found turn 1, saw it concluded and
+`settleRelay` closed the relay with the text of that turn. The session was busy,
+so the window appeared on every request; on a still session it did
+not appear, and that is why in the workspace "SC AI AutoTrader" the correlation
+was correct (#20 turn 3, #21 turn 6, #22 turn 33). Regression introduced by the
+0.3.0, not a pre-existing defect.
 
-**Causa.** `answerFrom`/`progressFrom` ancoravano la risposta al **primo `turn/start`
-successivo alla posizione della splice**. Una richiesta accodata mentre il destinatario
-lavora viene letta da un turno successivo, e tre richieste accodate dietro lo stesso turno
-vengono lette da tre turni diversi: la prima di quelle partenze si prendeva tutte le
-richieste in coda. Non era un problema di testo: era la correlazione a essere sbagliata,
-quindi qualunque testo fosse arrivato dopo finiva attribuito alla richiesta sbagliata.
+**Repair (owner: the correlation of the relay).**
+1. The pending is born in state `arming`, which the tracker ignores (`state !== 'waiting'`),
+   and moves to `waiting` only when the position is known. The reservation of the place in
+   flight stays atomic: `countInFlight` counts `waiting` and `arming`.
+2. The placeholder is `null`, and `answerFrom`/`progressFrom` refuse a position that
+   is not an integer: an unknown position is no longer "the beginning of the log".
+3. A relay resumed from the ledger at a restart without a position is closed `expired`
+   with reason `request-position-unknown`, instead of staying in flight forever.
 
-**Correzione - il proprietario e' `lib/relay.js`.** La richiesta e' identificata dal **suo
-messaggio**: l'id che la splice porta con se' e che il `user/message` prodotto dalla coda
-riporta identico (`user/message` seq 2660/2690/2731 con gli stessi id di relay #76/#78/#80).
-Il turno che ha letto la richiesta e' quello che contiene quel messaggio; `answerFrom`
-legge l'ultimo testo assistant di quel turno e `progressFrom` aspetta la sua `turn/end`.
-La posizione resta nella ledger come prova che la consegna e' avvenuta, ma non decide piu'
-nulla; `user/message` e' entrato fra gli eventi tracciati, e un record che non porta
-nemmeno l'identita' del messaggio si chiude con `request-identity-unknown` invece di
-restare in volo.
+**Verification.** Host **153/153** (they were 152). The reproduction is a new check: a
+session with a turn 1 already closed, a tracked event emitted *inside* the delivery
+(as a session that is working does) and then turn 2 with the real answer. Before
+the repair the check failed with `answer: "first turn: no mandate
+declared"`; now it returns "the real mandate". The check of the resume of the
+ledger has been proven in the negative on a copy of the repo: without the guard the entry
+stays `waiting`. Bundle 12/12.
 
-**Verifica.** Host **168/168** (erano 166). Il banco di prova ora modella la coda come il
-log reale (una richiesta per turno, con lo stesso id della splice) e il caso di produzione
-e' un controllo a se': tre richieste accodate dietro un turno in corso, il turno
-interrotto, poi tre turni che le leggono. Provato al negativo rimettendo la regola
-posizionale: tornano `["risposta 4","risposta 4","risposta 4"]` e un `ask_session` riceve
-il testo del turno che aveva risposto a un'altra richiesta. I log delle sessioni sono zstd
-a cornici concatenate: sono stati letti con un decodificatore scritto per l'occasione.
+**Declared limit.** The wrong answers already recorded stay in the ledger and in the
+chats: the repair applies from the subsequent requests, no past answer is
+rewritten.
 
-**Limite dichiarato.** La correzione riguarda la lettura della risposta, non il comportamento
-del team leader: un hub puo' ancora aprire decine di catene nuove, e nessuna di quelle
-parte da un turno precedente, quindi la disciplina del lavoro (piano, perimetro, consulto
-del proprietario) resta un problema separato.
+---
 
-## Emendamento 8 - il piano che la persona approva (2026-12-04, versione 0.6.0)
+## Amendment 6 - the route goes through the hub (2026-12-02, version 0.4.0)
 
-**Cosa e' successo davvero.** Nel workspace "SC AI AutoTrader" una domanda del proprietario
-("il feed EURUSD e' ancora fermo, cosa e' il problema?") e' diventata un programma di
-ricerca di 29 ore: 16 turni dell'hub, 15 risposte di relay ricevute, e nessun momento in
-cui l'hub sia tornato a chiedere. Il proprietario ha dovuto fermare tutto due volte e poi
-chiudere la sessione. Il plugin, in tutto questo, non aveva alcun limite legato alla
-richiesta: `maxHops` conta i passaggi di una catena, ma ogni domanda nuova dell'hub apriva
-una catena nuova con hop 1, quindi quel tetto non si applicava mai.
+**Defect observed.** The sessions talk to each other bypassing the team leader, and
+these unrequested conversations interrupt the development flow.
 
-**La causa non e' un bug, e' un'assenza.** Il relay sapeva consegnare, ma non sapeva cosa
-il lavoro stesse servendo: nessun oggetto durevole legava le richieste di una sessione alla
-richiesta della persona. Il proprietario ha chiesto tre cose: che il team leader si
-organizzi un piano, che lo segua in modo rigoroso, e che non prenda iniziative senza
-consultarlo.
+**Evidence (real ledger).** 15 requests `Windows -> Web` in the workspace "Souffleur" and 7
+`cTrader -> MT5` / `cTrader -> Web server` in "SC AI AutoTrader": in all 22 the hub is
+neither of the two ends. In one case the sender even presents itself as "the hub" in the
+text of the message. The pairs that look for each other are those that share
+an interface, so the conversation arises from a real need but passes outside the
+coordinator chosen by the person.
 
-**Cosa e' stato costruito.** Il piano e' un oggetto del workspace nella ledger (`plan`:
-id, stato, richiesta citata, passi, budget speso). Lo scrive l'hub con `relay_plan`
-(strumento nuovo, registrato per tutte le sessioni: solo l'hub puo' depositarlo) e lo
-approva la persona dal pannello, con due rotte nuove (`GET`/`POST /maestro/relay/plan`).
-Il cancello sta in `deliverRelay`, prima che il destinatario venga risolto o risvegliato:
+**Cause.** The rule existed only as text of the notice ("coordinate through the
+designated hub"): no gate in the delivery. A model that decides to ask the
+colleague found no obstacles - and `composeNotice` even invited it to "ask one of
+them". It was not a code error but a gap between the promise and the implementation.
 
-  - senza piano in vigore l'hub non consegna nulla (`plan-required`);
-  - piano depositato e non deciso: `plan-waiting-approval`;
-  - piano approvato: ogni relay dell'hub deve citare un passo (`step: <n>`), un passo vale
-    `PLAN_PER_STEP` = 2 relay e il piano vale passi x 2;
-  - il budget e' consumato anche dai relay dei membri, quindi un piano speso ferma tutta
-    la workspace e il coordinatore deve tornare dalla persona;
-  - una nuova richiesta della persona chiude il piano in vigore - l'identita' della
-    richiesta e' l'id del suo messaggio - perche' quel piano rispondeva a una domanda che
-    non c'e' piu';
-  - ogni rifiuto finisce nella ledger con il suo motivo e non interrompe nessuno;
-  - l'hub viene avvisato della decisione con un messaggio (form `notice`), quindi non deve
-    interrogare nessuno per sapere se puo' procedere.
+**Decision (of the user).** Default closed: the route goes through the hub.
 
-Il consumo del budget e' sincrono con la prenotazione in volo, per la stessa ragione per cui
-lo e' la prenotazione: due relay dispatchati nello stesso passo non possono prendersi
-entrambi l'ultimo posto di un passo.
+**Repair (owner: the delivery).** Line key `relayHubOnly` (default
+`true`); in `deliverRelay`, next to the guards of chain and of place in flight, a relay
+passes only if the hub is at one of the two ends. The return leg is not a delivery and
+stays intact. The notice follows the rule instead of contradicting it (to a member: "you can
+address only the hub"; to the hub: "the others go through you"). A refusal is recorded
+in the ledger with state `refused` and reason `not-through-hub`, so the attempt is seen
+in the panel and does not interrupt any chat; the panel shows the label and the
+explanation. The vocabulary of the states of the ledger goes from three to four values.
 
-**Perche' cosi' e non solo un tetto.** Un tetto agli scambi avrebbe fermato la catena dopo
-N senza dire cosa il lavoro stesse servendo, e il team leader avrebbe potuto ripartire con
-una domanda nuova. Il piano lega ogni richiesta a un passo approvato, e l'approvazione e'
-della persona: l'interruttore e' per workspace, come la rotta, ed e' acceso di default.
+**Verification.** Host **159/159** (they were 153). The fixtures that prove the mesh now declare
+`relayHubOnly: false`, which documents the open mode; the new checks prove the refusal
+between members, the member that can write to the hub, the hub that can write to anyone, the
+entry `refused` in the ledger and the two variants of the notice. The key check has been
+proven in the negative on a copy of the repo: disabling the gate the request between two
+members is delivered and three checks fail. Bundle 12/12 (the validation of the
+Config accepts a boolean `relayHubOnly`, refuses the rest and has the closed default).
 
-**Verifica.** Host 189/189 (erano 168: 21 controlli nuovi), bundle 13/13. Il blocco
-dedicato gira sui **default del plugin** (cancello acceso) e prova: nessun piano -> rifiuto
-registrato e nessuno svegliato; piano depositato -> niente finche' non e' deciso; lo
-strumento non puo' approvare se stesso; l'approvazione dal pannello apre la consegna e
-avvisa l'hub; un relay fuori piano, senza passo o su un passo speso viene rifiutato; il
-budget condiviso ferma anche i membri; una nuova parola della persona chiude il piano; un
-piano rifiutato non autorizza nulla; l'interruttore per workspace spegne il cancello. I
-fixture piu' vecchi girano con `relayPlanGate: false`: un test che mescola rotta e piano
-non proverebbe nessuno dei due.
+**Declared limit.** The plugin governs the relay: two sessions of the same project
+can still exchange information with a shared file or a shell, and there is no gate
+there. The closure applies from the requests after the reload of the plugin.
 
-**Limiti dichiarati.** Il cancello governa il relay: due sessioni possono ancora scambiarsi
-un file o una shell, e li' non c'e' cancello. Il plugin non puo' verificare che la richiesta
-citata nel piano sia davvero quella della persona: la controlla chi approva, ed e'
-esattamente il punto. E non sa fermare una sessione gia' al lavoro: un ordine accodato viene
-letto quando la coda arriva a lui.
+**Addition (same day).** The switch had to be per individual workspace, not
+per deployment: `hubOnly` enters the map of the settings of the workspace (with
+`SWITCHES` next to `LIMIT_RANGE` for the boolean values) and the panel exposes it as a
+checkbox, while the line of config stays the default. In the same pass the patch of the
+settings has become a real patch: it touches only the keys it names and a `null`
+deletes exactly that key. Before it replaced the whole map, so turning on the
+route from the panel would have deleted the numeric limits of the workspace - and, worse, a
+`null` would have ended up *inside* the map, where `{...defaults, ...stored}` would have
+brought it back as a value: `limits.hubOnly === true` false, that is, safety default lost
+silently and route open again. Verification: host **166/166** (they were 159); the check
+"deleting the switch leaves the other limits of that workspace alone" has been
+proven in the negative by restoring the replacement, and three checks turned red,
+including the one that demands the closed default after the `null`.
+
+## Amendment 7 - the answer belongs to the turn that read it (2026-12-04, version 0.5.1)
+
+**Symptom, from the workspace "SC AI AutoTrader".** The team leader asked MT5 three things
+(relay #76, #78, #80; the last one a STOP ORDER of the owner) and received three
+times the same text: the report of turn 27. The ledger reports `turn: 27` for all
+three and the same `at` to the millisecond (1796293165818): a single `turn/end` closed three
+relays. The log of MT5 shows what had really happened: the three messages were queued
+in `agent/inbox/spliced` (seq 2563, 2590, 2656) while the session was inside turn 26
+- which the owner interrupted (`turn/end`, `aborted`/`user`) - and then read one per
+turn: 27 (#76), 28 (#78), 29 (#80). At turn 29 MT5 answered exactly `stopped`,
+that is, the stop order had been executed; the plugin had however already closed it at
+10:19:25 with the text of turn 27, before turn 29 existed.
+
+**Cause.** `answerFrom`/`progressFrom` anchored the answer to the **first `turn/start`
+after the position of the splice**. A request queued while the recipient is working
+is read by a subsequent turn, and three requests queued behind the same turn
+are read by three different turns: the first of those starts took all the
+requests in the queue. It was not a problem of text: it was the correlation that was wrong,
+so any text that had arrived afterwards ended up attributed to the wrong request.
+
+**Fix - the owner is `lib/relay.js`.** The request is identified by **its
+message**: the id that the splice carries with it and that the `user/message` produced by the queue
+reports identical (`user/message` seq 2660/2690/2731 with the same ids as relay #76/#78/#80).
+The turn that read the request is the one that contains that message; `answerFrom`
+reads the last assistant text of that turn and `progressFrom` waits for its `turn/end`.
+The position stays in the ledger as proof that the delivery happened, but it no longer decides
+anything; `user/message` has entered among the tracked events, and a record that does not carry
+even the identity of the message closes with `request-identity-unknown` instead of
+staying in flight.
+
+**Verification.** Host **168/168** (they were 166). The test bench now models the queue like the
+real log (one request per turn, with the same id as the splice) and the production
+case is a check of its own: three requests queued behind a turn in progress, the turn
+interrupted, then three turns that read them. Proven in the negative by putting back the
+positional rule: `["answer 4","answer 4","answer 4"]` come back and an `ask_session` receives
+the text of the turn that had answered another request. The logs of the sessions are zstd
+with concatenated frames: they were read with a decoder written for the occasion.
+
+**Declared limit.** The fix concerns the reading of the answer, not the behaviour
+of the team leader: a hub can still open dozens of new chains, and none of those
+starts from a previous turn, so the discipline of the work (plan, perimeter, consultation
+of the owner) remains a separate problem.
+
+## Amendment 8 - the plan that the person approves (2026-12-04, version 0.6.0)
+
+**What really happened.** In the workspace "SC AI AutoTrader" a question of the owner
+("the EURUSD feed is still stuck, what is the problem?") became a programme of
+research of 29 hours: 16 turns of the hub, 15 relay answers received, and no moment
+in which the hub came back to ask. The owner had to stop everything twice and then
+close the session. The plugin, in all this, had no limit tied to the
+request: `maxHops` counts the steps of a chain, but every new question of the hub opened
+a new chain with hop 1, so that ceiling never applied.
+
+**The cause is not a bug, it is an absence.** The relay knew how to deliver, but not what
+the work was serving: no durable object tied the requests of a session to the
+request of the person. The owner asked for three things: that the team leader organise
+a plan for itself, that it follow it rigorously, and that it not take initiatives without
+consulting him.
+
+**What was built.** The plan is a workspace object in the ledger (`plan`:
+id, state, quoted request, steps, budget spent). The hub writes it with `relay_plan`
+(new tool, registered for all the sessions: only the hub can deposit it) and the
+person approves it from the panel, with two new routes (`GET`/`POST /maestro/relay/plan`).
+The gate sits in `deliverRelay`, before the recipient is resolved or woken:
+
+  - with no plan in force the hub delivers nothing (`plan-required`);
+  - plan deposited and not decided: `plan-waiting-approval`;
+  - plan approved: every relay of the hub must quote a step (`step: <n>`), one step is worth
+    `PLAN_PER_STEP` = 2 relays and the plan is worth steps x 2;
+  - the budget is consumed by the relays of the members too, so a spent plan stops the whole
+    workspace and the coordinator must come back to the person;
+  - a new request of the person closes the plan in force - the identity of the
+    request is the id of its message - because that plan answered a question that
+    no longer exists;
+  - every refusal ends up in the ledger with its reason and interrupts no one;
+  - the hub is notified of the decision with a message (form `notice`), so it does not have to
+    ask anyone whether it can proceed.
+
+The consumption of the budget is synchronous with the reservation in flight, for the same reason
+for which the reservation is: two relays dispatched in the same step cannot both take
+the last place of a step.
+
+**Why like this and not just a ceiling.** A ceiling on the exchanges would have stopped the chain after
+N without saying what the work was serving, and the team leader could have restarted with
+a new question. The plan ties every request to an approved step, and the approval is
+of the person: the switch is per workspace, like the route, and is on by default.
+
+**Verification.** Host 189/189 (they were 168: 21 new checks), bundle 13/13. The dedicated
+block runs on the **defaults of the plugin** (gate on) and proves: no plan -> refusal
+recorded and nobody woken; plan deposited -> nothing until it is decided; the
+tool cannot approve itself; the approval from the panel opens the delivery and
+notifies the hub; a relay outside the plan, without a step or on a spent step is refused; the
+shared budget stops the members too; a new word of the person closes the plan; a
+refused plan authorises nothing; the switch per workspace turns the gate off. The
+older fixtures run with `relayPlanGate: false`: a test that mixes route and plan
+would prove neither.
+
+**Declared limits.** The gate governs the relay: two sessions can still exchange
+a file or a shell, and there is no gate there. The plugin cannot verify that the request
+quoted in the plan is really that of the person: the one who approves checks it, and it is
+exactly the point. And it cannot stop a session already at work: a queued order is
+read when the queue reaches it.
