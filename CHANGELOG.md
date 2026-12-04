@@ -6,6 +6,16 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.7.2] - 2026-12-04
+
+### Fixed
+
+- The relay panel never opens by itself, and nothing told the hub to say where it is: a
+  person who had just been handed a plan was told "it is ready in the relay panel" with no
+  way to find it, and authorized the work in chat instead. The tool's note, its refusal
+  hint and the hub's own notice now name the path — the workspace row's context menu,
+  "Maestro: relay between sessions…" — so the hub passes it on.
+
 ## [0.7.1] - 2026-12-04
 
 ### Fixed
