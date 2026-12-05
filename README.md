@@ -33,7 +33,9 @@ added may need the app restarted once.
 The plugin declares `engines.dsh` (`>=0.2.2-rc.1 <0.3.0-0`), which the market reads
 to tell you whether it fits the host you are running.
 
-## Use
+## How to use it
+
+### Working directories
 
 1. Open a session whose permission mode is **Workspace write**.
 2. Press the **Directories** control in the composer tool row.
@@ -58,6 +60,33 @@ A session that is not running yet can still be configured: the list is applied
 when the session starts. A **forked** session inherits the list it was forked
 from; a **subagent** does not inherit it, because widening a child's write
 boundary is the host's decision, not a side effect of delegation.
+
+### The relay window
+
+Open the workspace menu and choose **Maestro**. The window has four sections —
+*Sessions*, *Settings*, *Plan*, *Relays* — and opens on the first of them.
+
+![The Sessions section: the sessions of a workspace, with the hub pinned](docs/screenshots/sessions.png)
+
+*Sessions* lists the workspace's sessions under the title the model addresses, and is where
+you pin the **hub**, the session the others coordinate through. With nothing pinned, the hub
+is the first session created in the workspace.
+
+![The Settings section: routing, the plan gate, and the level of initiative](docs/screenshots/settings.png)
+
+*Settings* holds what governs the workspace, and **Save** is what writes it: routing every
+relay through the hub, requiring your approval before the hub asks anyone anything, and how
+much a session may decide on its own — *Only what the hub asks* is the default.
+
+![The Plan section: the plan in force, its steps folded, and the decisions taken for you](docs/screenshots/plan.png)
+
+*Plan* is what the work runs on: the request it quotes, its steps and its budget, and the
+decisions the hub took while you were not asked, folded underneath. A step is a row — open it
+to read what it asks. **Approve** and **Refuse** are here, and the same plan arrives as a card
+in the conversation too; a dot on the tab says the section wants you.
+
+*Relays* is the ledger of this workspace: every relay sent, with its state — *waiting*,
+*answered*, *expired*, *refused* — and a refusal says why.
 
 ## Relay between sessions
 
