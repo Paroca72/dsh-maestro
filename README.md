@@ -2,7 +2,8 @@
 
 A DeepSeek Harness bundle with two capabilities: **extra working directories** for
 one session, and a **relay** that lets the sessions of one workspace hand work to
-each other.
+each other — under a plan the person approves, and at a level of initiative they
+choose.
 
 A session starts in the directory its workspace gave it: its immutable
 `Session.header.cwd` stays the project root, and this plugin widens only the

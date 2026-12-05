@@ -1,7 +1,7 @@
 {
   "name": "dsh-maestro",
-  "version": "0.13.1",
-  "description": "Per-session working directories and a relay between the sessions of one workspace: the person grants directories and designates the hub, the sandbox honours the grants, and the model can hand work to a sibling session and get its answer back.",
+  "version": "0.13.2",
+  "description": "Per-session extra working directories and a relay between the sessions of one workspace: the person grants directories, approves the plan the work runs on, sees every decision the hub took alone, and sets how much initiative a sibling may take.",
   "license": "MIT",
   "author": "Samuele <cto@sensolabs.com>",
   "repository": {

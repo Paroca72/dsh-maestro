@@ -6,6 +6,17 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.13.2] - 2026-12-05
+
+### Changed
+
+- **The descriptions say what the plugin does now.** The package description and the plugin's
+  own detail page still described the relay of three releases ago — a hub and an answer, with
+  the limits. They now say it in the same breath as the working directories: the person
+  approves the plan the work runs on (on a card in the conversation, or from the panel), sees
+  every decision the hub took alone and is asked the structural ones, chooses how much
+  initiative a sibling may take, and reads cards written in their own language.
+
 ## [0.13.1] - 2026-12-04
 
 ### Changed
