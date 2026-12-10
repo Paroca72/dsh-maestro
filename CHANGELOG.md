@@ -6,6 +6,19 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.14.0] - 2026-12-10
+
+### Added
+
+- **The plan is read where the person answers, by default.** Filing a plan asks the person
+  through a card in the conversation, and until now that card carried only the two buttons
+  while the plan itself opened in the side panel. The *Settings* section now chooses: *In the
+  card, in the conversation* — the default — puts the request, the steps and the budget in the
+  card beside *Approve* and *Refuse*, and *In the side panel* keeps the platform's plan-review
+  presentation. `relayPlanCard` sets the deployment default and the panel overrides it for one
+  workspace; the answer the plugin reads back is the same either way, because the intent behind
+  that presentation is a display switch and never a protocol.
+
 ## [0.13.2] - 2026-12-05
 
 ### Changed

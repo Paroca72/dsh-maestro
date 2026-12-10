@@ -1678,9 +1678,12 @@ const reviewFiled = reviewPlanTool.execute({
 await waitFor(() => reviewHost.askedQuestions.length === 1)
 const reviewQuestion = reviewHost.askedQuestions[0]?.questions?.[0]
 check('filing a plan asks the person with a review card in the conversation',
-  reviewQuestion?.intent?.kind === 'plan-review'
+  // By default the plan is read in the card itself: no presentation intent, so the
+  // platform renders the generic card with the detail and the two buttons together.
+  reviewQuestion?.intent === undefined
   && reviewQuestion?.options?.map((option) => option.label).join(',') === 'Approve,Refuse'
-  && String(reviewQuestion?.detail).includes('the API list, please'),
+  && String(reviewQuestion?.detail).includes('the API list, please')
+  && String(reviewQuestion?.detail).includes('Budget:'),
   reviewQuestion)
 const whileReviewing = await reviewTell.execute({ peer: reviewMember, task: 'status?', step: 1 }, asReviewHub)
 check('a plan under review delivers nothing yet',
@@ -1708,13 +1711,23 @@ check('refusing the card carries the person\'s words back to the hub',
   && String(refusedCard.note).includes('first ask them what they already have')
   && (await reviewPlan())?.state === 'rejected',
   { card: refusedCard.state, plan: (await reviewPlan())?.state })
-// A dismissed card is not an approval: the platform reports it as a failed ask, and the
-// plan stays filed with nothing running.
+// The person can ask for the plan in the side panel instead, which is the platform's own
+// plan-review presentation: the document beside the conversation, the buttons in the card.
+const sidebarChoice = await reviewHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: reviewHub, settings: { planCard: 'sidebar' },
+})
 const thirdFiled = reviewPlanTool.execute({
   request: 'coordinate the two apps',
   steps: [{ peer: reviewMember, ask: 'the API list, please' }],
 }, asReviewHub)
 await waitFor(() => reviewHost.askedQuestions.length === 3)
+const sidebarQuestion = reviewHost.askedQuestions[2]?.questions?.[0]
+check('the plan can be read in the side panel instead',
+  sidebarChoice.status === 200 && sidebarChoice.body?.value?.settings?.planCard === 'sidebar'
+  && sidebarQuestion?.intent?.kind === 'plan-review'
+  && sidebarQuestion?.intent?.approve === 'Approve',
+  { settings: sidebarChoice.body?.value?.settings, intent: sidebarQuestion?.intent })
+await reviewHost.call('PUT', relayModule.CONFIG_ROUTE, { sessionId: reviewHub, settings: { planCard: 'chat' } })
 reviewAnswers[2].reject(new Error('ASK_CANCELLED'))
 const dismissedCard = await thirdFiled
 check('a dismissed review authorizes nothing',

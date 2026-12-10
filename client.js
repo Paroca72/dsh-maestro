@@ -547,6 +547,10 @@ window.__ModuleLoader__.load({
         'relay.obedience.balanced': 'They ask the hub, and decide the small things',
         'relay.obedience.free': 'They decide for themselves',
         'relay.obedienceHint': 'On the first, a session that is not the hub cannot start work of its own: it answers, and anything else goes back to the hub in its reply. The other two loosen that.',
+        'relay.planCard': 'Where the plan is shown when you approve it',
+        'relay.planCard.chat': 'In the card, in the conversation',
+        'relay.planCard.sidebar': 'In the side panel',
+        'relay.planCardHint': 'The card is where you are already answering: the plan and its buttons stay together. The side panel keeps the plan beside the conversation while you read it.',
         'relay.plan': 'Plan',
         'relay.planNone': 'No plan in this workspace.',
         'relay.planRequest': 'What you asked',
@@ -599,6 +603,10 @@ window.__ModuleLoader__.load({
         'relay.obedience.balanced': 'Chiedono all\'hub, e decidono le cose piccole',
         'relay.obedience.free': 'Decidono da sole',
         'relay.obedienceHint': 'Sul primo livello una sessione che non è l\'hub non può iniziare lavoro per conto suo: risponde, e il resto torna all\'hub nella sua risposta. Gli altri due livelli allentano questo vincolo.',
+        'relay.planCard': 'Dove mostrare il piano quando lo approvi',
+        'relay.planCard.chat': 'Nella card, in chat',
+        'relay.planCard.sidebar': 'Nel pannello laterale',
+        'relay.planCardHint': 'Nella card stai già rispondendo: il piano e i pulsanti restano insieme. Il pannello laterale tiene il piano accanto alla conversazione mentre lo leggi.',
         'relay.plan': 'Piano',
         'relay.planNone': 'Nessun piano in questo workspace.',
         'relay.planRequest': 'Cosa hai chiesto',
@@ -1118,6 +1126,9 @@ window.__ModuleLoader__.load({
             // How far a sibling may go on its own: the workspace's own level, else the
             // deployment default, which is the strict one.
             obedience: 'strict',
+            // Where the review card shows the plan: the card in the conversation, or the
+            // platform's side panel. The deployment default is the card.
+            planCard: 'chat',
             plan: null,
             decisions: [],
             problem: null,
@@ -1201,6 +1212,7 @@ window.__ModuleLoader__.load({
                   hubOnly: config.settings?.hubOnly !== false,
                   planGate: config.settings?.planGate !== false,
                   obedience: config.settings?.obedience ?? 'strict',
+                  planCard: config.settings?.planCard ?? 'chat',
                   plan: plan.plan ?? null,
                   decisions: plan.decisions ?? [],
                   problem: peers.storeProblem ?? config.storeProblem ?? plan.storeProblem ?? null,
@@ -1225,7 +1237,7 @@ window.__ModuleLoader__.load({
                 workspaceId,
                 hub: view.hub ?? null,
                 // The workspace's own switches: the deployment defaults are the row config.
-                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true, obedience: view.obedience },
+                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true, obedience: view.obedience, planCard: view.planCard },
               })
               // The write is the whole point of the window, so there is nothing left
               // to do in it: it closes, and reopening reads what was stored.
@@ -1481,6 +1493,19 @@ window.__ModuleLoader__.load({
                     ]),
                   ]),
                   h('div', { key: 'initiativeHint', className: 'maestro-hint' }, translate('relay.obedienceHint')),
+                  h('label', { key: 'planCard', className: 'maestro-field' }, [
+                    h('span', { key: 'label', className: 'maestro-field-label' }, translate('relay.planCard')),
+                    h('select', {
+                      key: 'select',
+                      className: 'maestro-select',
+                      value: view.planCard,
+                      onChange: (event) => setView((current) => ({ ...current, planCard: event.target.value })),
+                    }, [
+                      h('option', { key: 'chat', value: 'chat' }, translate('relay.planCard.chat')),
+                      h('option', { key: 'sidebar', value: 'sidebar' }, translate('relay.planCard.sidebar')),
+                    ]),
+                  ]),
+                  h('div', { key: 'planCardHint', className: 'maestro-hint' }, translate('relay.planCardHint')),
                   h('div', { key: 'saveHint', className: 'maestro-hint' }, translate('relay.saveHint')),
                 ])
                 : h('div', { key: 'panel-plan', className: 'maestro-relay-pane' }, [

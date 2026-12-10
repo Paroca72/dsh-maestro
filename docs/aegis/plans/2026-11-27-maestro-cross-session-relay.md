@@ -1221,3 +1221,43 @@ the plugin will not see it. What the level guarantees is narrower and worth stat
 member's own relay, plan and decision are refused, so an initiative cannot become work of
 another session or a decision recorded as taken. Everything else about obedience is a
 sentence in a prompt, and must be read as one.
+
+## Amendment 16 - the plan is read where the person answers (2026-12-10, version 0.14.0)
+
+**What the person saw.** The plan opened in the sidebar on the right while *Approve* sat in
+the card in the middle of the conversation: two surfaces for one question, and the part that
+needed reading was the one they were not looking at. They asked for a choice, with the card as
+the default.
+
+**What the platform actually offers.** `AskUserQuestionIntent` is a *presentation* intent, not
+a protocol: its own documentation says an intent changes presentation and never the protocol.
+`plan-review` is the client plugin's takeover: it renders the plan as a document in the side
+panel and the card carries `t('plan.approve')` and a *Discuss* button, while the option labels
+the caller sent are used only as tooltips. Without an intent, the same question renders as the
+generic card, `detail` and options together — which is exactly the shape the decision review
+card already had.
+
+**What changed.** One word setting, `planCard`, per workspace with `relayPlanCard` as the
+deployment default and `chat` as the default value. `chat` sends no intent: the request, the
+steps and the budget arrive in the card beside *Approve* and *Refuse*. `sidebar` keeps the
+platform's plan-review presentation. The id, the option labels and the way an answer is read
+back are untouched — the choice moves where a document is drawn, which is the only thing the
+intent was ever able to do.
+
+**A second effect, worth naming.** The platform's plan-review card draws its own localized
+label for the approve button and never ours, so at 0.12.0 the plan card still said *Approve* in
+an Italian conversation while every other card said *Approva*. The generic card renders the
+labels the caller sent, so the default now carries the card's own language too.
+
+**Verification.** Host 217/217 (were 216), bundle 18/18, `npm test` green. New checks: a filed
+plan asks with no presentation intent, its detail carrying the request and the budget; the
+person can switch the workspace to the side panel and the same call then carries
+`intent.kind: plan-review` with the localized approve label; the row config defaults to `chat`,
+accepts `sidebar` and refuses anything else; the panel offers both.
+`docs/screenshots/settings.png` was rendered again, so the README shows the control it
+describes.
+
+**Limit declared.** The side panel is the platform's surface: what it shows, how wide it is and
+whether it can be dismissed are not this plugin's to decide, and a workspace that asks for it
+inherits the platform's own labels on that card. The plugin chooses which of the two
+presentations to request; it cannot draw either one itself.

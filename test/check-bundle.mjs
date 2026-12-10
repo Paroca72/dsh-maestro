@@ -308,6 +308,11 @@ await ok('the panel offers the initiative level as a choice', () => {
     if (!client.includes(level)) throw new Error('the panel does not offer ' + level)
   }
   if (!client.includes('obedience: view.obedience')) throw new Error('the level is never saved')
+  // And the same for where the plan is read: a choice of two, saved with the rest.
+  for (const option of ['relay.planCard.chat', 'relay.planCard.sidebar']) {
+    if (!client.includes(option)) throw new Error('the panel does not offer ' + option)
+  }
+  if (!client.includes('planCard: view.planCard')) throw new Error('the plan card choice is never saved')
 })
 
 await ok('icon.svg', () => {
@@ -374,7 +379,7 @@ await ok('index.js loads and validates its Config', async () => {
     throw new Error('valid config rejected: ' + JSON.stringify(good))
   }
   if (good.value.storePath !== null) throw new Error('storePath default lost')
-  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }, { relayObedience: 'sometimes' }]) {
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }, { relayObedience: 'sometimes' }, { relayPlanCard: 'panel' }]) {
     if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
   }
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
@@ -397,6 +402,13 @@ await ok('index.js loads and validates its Config', async () => {
   }
   if (standard.validate({ relayObedience: 'free' }).value?.relayObedience !== 'free') {
     throw new Error('a workspace that loosens the level was rejected')
+  }
+  // The plan is read where the person answers by default: in the card of the conversation.
+  if (standard.validate(undefined).value?.relayPlanCard !== 'chat') {
+    throw new Error('the plan card does not default to the conversation')
+  }
+  if (standard.validate({ relayPlanCard: 'sidebar' }).value?.relayPlanCard !== 'sidebar') {
+    throw new Error('a workspace that asks for the side panel was rejected')
   }
 })
 

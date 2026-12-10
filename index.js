@@ -60,6 +60,11 @@ const DEFAULT_CONFIG = {
    * its own. The relay panel overrides it for one workspace.
    */
   relayObedience: 'strict',
+  /**
+   * Where a plan is shown when the person is asked to approve it: in the card of the
+   * conversation (the default, which is where they already are) or in the side panel.
+   */
+  relayPlanCard: 'chat',
 }
 
 /**
@@ -125,6 +130,12 @@ function normalizeConfig(value) {
       throw new Error('relayObedience must be strict, balanced or free')
     }
     config.relayObedience = raw.relayObedience
+  }
+  if (raw.relayPlanCard !== undefined && raw.relayPlanCard !== null) {
+    if (!['chat', 'sidebar'].includes(raw.relayPlanCard)) {
+      throw new Error('relayPlanCard must be chat or sidebar')
+    }
+    config.relayPlanCard = raw.relayPlanCard
   }
   return config
 }
