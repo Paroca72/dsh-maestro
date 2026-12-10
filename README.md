@@ -76,8 +76,9 @@ is the first session created in the workspace.
 
 *Settings* holds what governs the workspace, and **Save** is what writes it: routing every
 relay through the hub, requiring your approval before the hub asks anyone anything, how much
-a session may decide on its own — *Only what the hub asks* is the default — and where the plan
-is read when you approve it: in the card of the conversation, or in the side panel.
+a session may decide on its own — *Only what the hub asks* is the default — where the plan is
+read when you approve it (in the card of the conversation, or in the side panel), and whether
+that card starts with *Approve* already chosen.
 
 ![The Plan section: the plan in force, its steps folded, and the decisions taken for you](docs/screenshots/plan.png)
 
@@ -176,7 +177,9 @@ in. The Host half gives every session of a workspace six tools:
   the hub's turn waits on the answer: approving starts the work in that same turn, a reply
   in the person's own words reaches the hub as their answer, and a dismissed card leaves
   the plan filed and nothing running. The card opens with *Approve* already chosen, so
-  authorizing the work is one *Submit* and refusing it is a change of that choice. Where the
+  authorizing the work is one *Submit* and refusing it is a change of that choice; the
+  *Settings* switch turns the preselection off, and the card then arrives with nothing chosen,
+  which is the deliberate click the gate had before the choice existed. Where the
   plan is read is the person's choice, per workspace: in the card itself, beside the two
   buttons — the default — or in the platform's plan-review panel, which keeps the document
   beside the conversation. Until then every relay the hub sends is refused, and
@@ -281,6 +284,7 @@ Row config, overridable in the profile's `cordis.patch.yml`:
 | `relayPlanGate` | `true` | Deployment default for the per-workspace planning switch: on, the hub files a plan with `relay_plan` and nothing is relayed until the person authorizes it — in the conversation, or from the panel. The panel overrides the switch for one workspace. |
 | `relayObedience` | `strict` | Deployment default for the per-workspace level of initiative: `strict` — a member answers and reports, and its own relays, plans and decisions are refused; `balanced` — it may address the hub and take the light decisions of its own work; `free` — it may start work of its own. The panel overrides the level for one workspace. |
 | `relayPlanCard` | `chat` | Deployment default for where a plan is read when the person is asked to approve it: `chat` puts the whole plan in the card of the conversation, beside its buttons; `sidebar` uses the platform's plan-review panel, which keeps the plan beside the conversation. The panel overrides it for one workspace. |
+| `relayPlanPreselect` | `true` | Deployment default for whether the plan card starts with *Approve* already chosen: on, authorizing the work is one *Submit*; off, the person selects *Approve* or *Refuse* first. The panel overrides it for one workspace. |
 | `relayStorePath` | `null` | Absolute path of the relay ledger. |
 
 ```yaml
@@ -335,8 +339,9 @@ server to the authenticated page:
   `null` clears the workspace's own value so the deployment default applies again.
   `"planGate"` works the same way for the planning gate, and `"obedience"` for the level of
   initiative — one of `strict`, `balanced` or `free` — and `"planCard"` for where a plan is
-  read, `chat` or `sidebar`; `null` on either clears the workspace's own value. A value the
-  plugin does not know is refused with `400` instead of being stored.
+  read, `chat` or `sidebar` — and `"planPreselect"` for whether the plan card starts with
+  *Approve* chosen; `null` on any of them clears the workspace's own value. A value the plugin
+  does not know is refused with `400` instead of being stored.
 - `GET /maestro/relay/plan?sessionId=<id>` → the plan in force in that workspace, with
   its state, the request it answers, its steps and how much of the budget each has
   spent, next to the workspace's `planGate` and the per-step allowance.

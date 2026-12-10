@@ -65,6 +65,12 @@ const DEFAULT_CONFIG = {
    * conversation (the default, which is where they already are) or in the side panel.
    */
   relayPlanCard: 'chat',
+  /**
+   * Whether the plan card starts with Approve already chosen. On by default: authorizing
+   * the work is one Submit. `false` makes the person choose first, which is the deliberate
+   * click the gate had before this existed.
+   */
+  relayPlanPreselect: true,
 }
 
 /**
@@ -136,6 +142,10 @@ function normalizeConfig(value) {
       throw new Error('relayPlanCard must be chat or sidebar')
     }
     config.relayPlanCard = raw.relayPlanCard
+  }
+  if (raw.relayPlanPreselect !== undefined && raw.relayPlanPreselect !== null) {
+    if (typeof raw.relayPlanPreselect !== 'boolean') throw new Error('relayPlanPreselect must be a boolean')
+    config.relayPlanPreselect = raw.relayPlanPreselect
   }
   return config
 }

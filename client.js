@@ -551,6 +551,8 @@ window.__ModuleLoader__.load({
         'relay.planCard.chat': 'In the card, in the conversation',
         'relay.planCard.sidebar': 'In the side panel',
         'relay.planCardHint': 'The card is where you are already answering: the plan and its buttons stay together. The side panel keeps the plan beside the conversation while you read it.',
+        'relay.planPreselect': 'Start the plan card with Approve already chosen',
+        'relay.planPreselectHint': 'On, authorizing the work is one Submit. Off, you pick Approve or Refuse first — the deliberate click this gate had before the choice existed.',
         'relay.plan': 'Plan',
         'relay.planNone': 'No plan in this workspace.',
         'relay.planRequest': 'What you asked',
@@ -607,6 +609,8 @@ window.__ModuleLoader__.load({
         'relay.planCard.chat': 'Nella card, in chat',
         'relay.planCard.sidebar': 'Nel pannello laterale',
         'relay.planCardHint': 'Nella card stai già rispondendo: il piano e i pulsanti restano insieme. Il pannello laterale tiene il piano accanto alla conversazione mentre lo leggi.',
+        'relay.planPreselect': 'Apri la card del piano con Approva già selezionato',
+        'relay.planPreselectHint': 'Acceso: autorizzare è un solo Invia. Spento: scegli prima tu tra Approva e Rifiuta — il click deliberato che questo cancello aveva prima.',
         'relay.plan': 'Piano',
         'relay.planNone': 'Nessun piano in questo workspace.',
         'relay.planRequest': 'Cosa hai chiesto',
@@ -1129,6 +1133,9 @@ window.__ModuleLoader__.load({
             // Where the review card shows the plan: the card in the conversation, or the
             // platform's side panel. The deployment default is the card.
             planCard: 'chat',
+            // Whether the plan card starts with the approve option chosen, as the deployment
+            // default does.
+            planPreselect: true,
             plan: null,
             decisions: [],
             problem: null,
@@ -1213,6 +1220,7 @@ window.__ModuleLoader__.load({
                   planGate: config.settings?.planGate !== false,
                   obedience: config.settings?.obedience ?? 'strict',
                   planCard: config.settings?.planCard ?? 'chat',
+                  planPreselect: config.settings?.planPreselect !== false,
                   plan: plan.plan ?? null,
                   decisions: plan.decisions ?? [],
                   problem: peers.storeProblem ?? config.storeProblem ?? plan.storeProblem ?? null,
@@ -1237,7 +1245,7 @@ window.__ModuleLoader__.load({
                 workspaceId,
                 hub: view.hub ?? null,
                 // The workspace's own switches: the deployment defaults are the row config.
-                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true, obedience: view.obedience, planCard: view.planCard },
+                settings: { hubOnly: view.hubOnly === true, planGate: view.planGate === true, obedience: view.obedience, planCard: view.planCard, planPreselect: view.planPreselect === true },
               })
               // The write is the whole point of the window, so there is nothing left
               // to do in it: it closes, and reopening reads what was stored.
@@ -1506,6 +1514,16 @@ window.__ModuleLoader__.load({
                     ]),
                   ]),
                   h('div', { key: 'planCardHint', className: 'maestro-hint' }, translate('relay.planCardHint')),
+                  h('label', { key: 'preselect', className: 'maestro-peer-hub' }, [
+                    h('input', {
+                      key: 'switch',
+                      type: 'checkbox',
+                      checked: view.planPreselect === true,
+                      onChange: (event) => setView((current) => ({ ...current, planPreselect: event.target.checked === true })),
+                    }),
+                    translate('relay.planPreselect'),
+                  ]),
+                  h('div', { key: 'preselectHint', className: 'maestro-hint' }, translate('relay.planPreselectHint')),
                   h('div', { key: 'saveHint', className: 'maestro-hint' }, translate('relay.saveHint')),
                 ])
                 : h('div', { key: 'panel-plan', className: 'maestro-relay-pane' }, [

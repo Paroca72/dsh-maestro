@@ -1854,6 +1854,23 @@ await waitFor(() => reviewHost.askedQuestions.length === 9)
 const unsupportedCard = reviewHost.askedQuestions[8]?.questions?.[0]
 reviewAnswers[8].reject(new Error('ASK_CANCELLED'))
 await unsupportedFiled
+// The preselection is a switch: off, the card arrives with nothing chosen and the person
+// makes the click the gate had before the choice existed.
+const deliberate = await reviewHost.call('PUT', relayModule.CONFIG_ROUTE, {
+  sessionId: reviewHub, settings: { planPreselect: false },
+})
+const bareFiled = reviewPlanTool.execute({
+  request: 'coordinate the two apps',
+  steps: [{ peer: reviewMember, ask: 'the API list, please' }],
+}, asReviewHub)
+await waitFor(() => reviewHost.askedQuestions.length === 10)
+const bareCard = reviewHost.askedQuestions[9]?.questions?.[0]
+reviewAnswers[9].reject(new Error('ASK_CANCELLED'))
+await bareFiled
+check('the preselection is the person\'s to switch off',
+  deliberate.status === 200 && deliberate.body?.value?.settings?.planPreselect === false
+  && bareCard?.options?.map((option) => option.label).join(',') === 'Approve,Refuse',
+  { settings: deliberate.body?.value?.settings, labels: bareCard?.options?.map((option) => option.label) })
 check('an unsupported declared language falls back to English',
   unsupportedCard?.options?.map((option) => option.label).join(',') === 'Approve (Recommended),Refuse',
   { unsupported: unsupportedCard?.options?.map((option) => option.label) })
@@ -1947,7 +1964,26 @@ for (const dispose of [
 fs.rmSync(root, { recursive: true, force: true })
 check('the temporary directory is gone', !fs.existsSync(root))
 const realRelayAfter = fs.existsSync(realRelayFile) ? fs.readFileSync(realRelayFile, 'utf8') : null
-check('no test host ever wrote the installation ledger', realRelayAfter === realRelayBefore)
+// The live application shares this file: it may legitimately add a workspace or a relay
+// while this suite runs, which a byte comparison would call a failure. What may never
+// appear is a workspace of this suite - a test host pointed at the real path replaces the
+// file with its own fixtures, and that would take the real workspaces away.
+const ledgerKeys = (text) => {
+  try {
+    return new Set(Object.keys(JSON.parse(text)?.workspaces ?? {}))
+  } catch {
+    return null
+  }
+}
+const testWorkspace = (key) => /^workspace-(plan|review|level|peer|fan|guard|race|queue|closed|hop|recovery)$/.test(key)
+const keysBefore = realRelayBefore === null ? new Set() : ledgerKeys(realRelayBefore) ?? new Set()
+const keysAfter = realRelayAfter === null ? null : ledgerKeys(realRelayAfter)
+check('no test host ever wrote the installation ledger',
+  realRelayAfter === null
+  || (keysAfter !== null
+    && [...keysBefore].every((key) => keysAfter.has(key))
+    && ![...keysAfter].some((key) => testWorkspace(key))),
+  { before: [...keysBefore], after: keysAfter === null ? null : [...keysAfter] })
 
 console.log(failed === 0 ? 'ALL HOST CHECKS PASSED' : failed + ' HOST CHECK(S) FAILED')
 process.exitCode = failed === 0 ? 0 : 1

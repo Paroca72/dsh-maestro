@@ -6,6 +6,18 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.15.0] - 2026-12-10
+
+### Added
+
+- **The preselection is the person's to switch off.** The plan card opened with *Approve*
+  already chosen and there was nothing to turn that off: a convenient default, and a weaker
+  gate than the deliberate click it replaced. *Settings* now carries the switch — *Start the
+  plan card with Approve already chosen* — and `relayPlanPreselect` sets the deployment
+  default. It stays on, which is what was asked for; off, the card arrives with nothing
+  chosen and approving takes a selection again. The setting is per workspace, like the rest,
+  and the panel route is the only writer.
+
 ## [0.14.1] - 2026-12-10
 
 ### Changed

@@ -1294,3 +1294,35 @@ the strip on the verdict.
 application's language, not in the card's: a card in Italian shows the platform's English
 "Recommended" next to *Approva*. That is the same boundary as every other piece of platform
 chrome, and it is the price of using its preselection at all.
+
+## Amendment 18 - the preselection becomes a switch (2026-12-10, version 0.15.0)
+
+**What the person said.** "Hai ragione.. meglio avere un interruttore cosi l'utente decide." The
+note in amendment 17 - a stray Submit authorizes work - was accepted, and the answer is not to
+take the convenience away but to let the person weigh it per workspace.
+
+**What changed.** `planPreselect`, a boolean, joins the workspace switches, with
+`relayPlanPreselect` as the deployment default. On - the default, because that is what was
+asked for first - the approve option carries the platform's marker and the card opens with
+*Approve* chosen. Off, the label is sent without the marker, so the platform preselects
+nothing and the person selects an option before submitting. The verdict is read through the
+marker on either path, so nothing about the answer changes when the switch moves: only whether
+one is preselected for them.
+
+**Why the default stays on.** Two requests met here, and the later one asks for control rather
+than for a safer default. The person can clear the checkbox in the panel, or set
+`relayPlanPreselect: false` for a deployment, and the gate is back to the deliberate click -
+one switch, not a release.
+
+**Verification.** Host 218/218 (were 217), bundle 18/18, `npm test` green. The new checks: the
+row config defaults to the preselection, accepts `false` and refuses anything but a boolean; the
+panel offers the switch and saves it; with the switch off a filed plan sends `Approve,Refuse`
+with no marker on either label. A flaky guard was fixed in the same pass: the check that no
+test host writes the installation ledger compared the file byte for byte, and the running
+application writes that same file, so a live relay during a test run looked like a test host
+writing it. It now compares the workspace keys - the real ones must survive and no workspace of
+this suite may appear - which is the failure it was written to catch.
+
+**Limit declared.** The switch decides only whether the approve option is preselected. The
+badge beside it is the platform's, and the sidebar presentation has no selection at all: it is
+one button, and this setting does nothing there.

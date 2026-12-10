@@ -208,8 +208,8 @@ await ok('a filed plan is reviewed in the conversation', () => {
   if (!relay.includes("const PRESELECTED_SUFFIX = ' (Recommended)'")) {
     throw new Error('the approve option is no longer preselected')
   }
-  if (!relay.includes('const approveLabel = `${strings.approve}${PRESELECTED_SUFFIX}`')) {
-    throw new Error('the approve option no longer carries the marker')
+  if (!relay.includes('settings.planPreselect === false ? strings.approve')) {
+    throw new Error('the approve option no longer carries the marker, or ignores the switch')
   }
   if (!relay.includes('const approved = bare(chosen) === strings.approve')) {
     throw new Error('the verdict is read without stripping the marker')
@@ -324,6 +324,8 @@ await ok('the panel offers the initiative level as a choice', () => {
     if (!client.includes(option)) throw new Error('the panel does not offer ' + option)
   }
   if (!client.includes('planCard: view.planCard')) throw new Error('the plan card choice is never saved')
+  if (!client.includes("translate('relay.planPreselect')")) throw new Error('the panel does not offer the preselection')
+  if (!client.includes('planPreselect: view.planPreselect === true')) throw new Error('the preselection is never saved')
 })
 
 await ok('icon.svg', () => {
@@ -390,7 +392,7 @@ await ok('index.js loads and validates its Config', async () => {
     throw new Error('valid config rejected: ' + JSON.stringify(good))
   }
   if (good.value.storePath !== null) throw new Error('storePath default lost')
-  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }, { relayObedience: 'sometimes' }, { relayPlanCard: 'panel' }]) {
+  for (const bad of [{ nope: true }, { maxDirectories: 0 }, { maxDirectories: 99 }, { announceToModel: 'yes' }, { storePath: 'relative' }, { relayHubOnly: 'no' }, { relayPlanGate: 'no' }, { relayObedience: 'sometimes' }, { relayPlanCard: 'panel' }, { relayPlanPreselect: 'yes' }]) {
     if (standard.validate(bad).issues === undefined) throw new Error('config accepted: ' + JSON.stringify(bad))
   }
   if (standard.validate(undefined).value?.maxDirectories !== 16) throw new Error('empty config default lost')
@@ -420,6 +422,13 @@ await ok('index.js loads and validates its Config', async () => {
   }
   if (standard.validate({ relayPlanCard: 'sidebar' }).value?.relayPlanCard !== 'sidebar') {
     throw new Error('a workspace that asks for the side panel was rejected')
+  }
+  // The plan card is preselected by default, and the person can ask for the deliberate click.
+  if (standard.validate(undefined).value?.relayPlanPreselect !== true) {
+    throw new Error('the plan card does not start preselected')
+  }
+  if (standard.validate({ relayPlanPreselect: false }).value?.relayPlanPreselect !== false) {
+    throw new Error('a workspace that asks for the deliberate click was rejected')
   }
 })
 
