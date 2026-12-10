@@ -1681,7 +1681,7 @@ check('filing a plan asks the person with a review card in the conversation',
   // By default the plan is read in the card itself: no presentation intent, so the
   // platform renders the generic card with the detail and the two buttons together.
   reviewQuestion?.intent === undefined
-  && reviewQuestion?.options?.map((option) => option.label).join(',') === 'Approve,Refuse'
+  && reviewQuestion?.options?.map((option) => option.label).join(',') === 'Approve (Recommended),Refuse'
   && String(reviewQuestion?.detail).includes('the API list, please')
   && String(reviewQuestion?.detail).includes('Budget:'),
   reviewQuestion)
@@ -1689,7 +1689,9 @@ const whileReviewing = await reviewTell.execute({ peer: reviewMember, task: 'sta
 check('a plan under review delivers nothing yet',
   whileReviewing.ok === false && whileReviewing.error === 'plan-waiting-approval', whileReviewing)
 // The person clicks Approve, and the call that asked for the review returns the decision.
-reviewAnswers[0].resolve({ answers: [{ id: 'relay-plan-review', selected: ['Approve'] }] })
+// The platform hands back the label it was given, marker included; the verdict is read
+// through the marker, which is why this and the bare label both approve.
+reviewAnswers[0].resolve({ answers: [{ id: 'relay-plan-review', selected: ['Approve (Recommended)'] }] })
 const approvedCard = await reviewFiled
 check('approving the card opens the plan and tells the hub in the same turn',
   approvedCard.ok === true && approvedCard.state === 'approved'
@@ -1725,7 +1727,7 @@ const sidebarQuestion = reviewHost.askedQuestions[2]?.questions?.[0]
 check('the plan can be read in the side panel instead',
   sidebarChoice.status === 200 && sidebarChoice.body?.value?.settings?.planCard === 'sidebar'
   && sidebarQuestion?.intent?.kind === 'plan-review'
-  && sidebarQuestion?.intent?.approve === 'Approve',
+  && sidebarQuestion?.intent?.approve === 'Approve (Recommended)',
   { settings: sidebarChoice.body?.value?.settings, intent: sidebarQuestion?.intent })
 await reviewHost.call('PUT', relayModule.CONFIG_ROUTE, { sessionId: reviewHub, settings: { planCard: 'chat' } })
 reviewAnswers[2].reject(new Error('ASK_CANCELLED'))
@@ -1801,7 +1803,7 @@ const italianFiled = reviewPlanTool.execute({
 await waitFor(() => reviewHost.askedQuestions.length === 6)
 const italianCard = reviewHost.askedQuestions[5]?.questions?.[0]
 check('a card follows the language of the request it quotes',
-  italianCard?.options?.map((option) => option.label).join(',') === 'Approva,Rifiuta'
+  italianCard?.options?.map((option) => option.label).join(',') === 'Approva (Recommended),Rifiuta'
   && String(italianCard?.question).includes('Approvi il piano')
   && String(italianCard?.detail).includes('Richiesta:'),
   { labels: italianCard?.options?.map((option) => option.label), question: italianCard?.question })
@@ -1821,7 +1823,7 @@ const declaredCard = reviewHost.askedQuestions[6]?.questions?.[0]
 reviewAnswers[6].reject(new Error('ASK_CANCELLED'))
 await declaredFiled
 check('a declared language decides the card',
-  declaredCard?.options?.map((option) => option.label).join(',') === 'Approva,Rifiuta',
+  declaredCard?.options?.map((option) => option.label).join(',') === 'Approva (Recommended),Rifiuta',
   { declared: declaredCard?.options?.map((option) => option.label) })
 
 // The decisions review is the same card family: it belongs to the plan in force, and it
@@ -1853,7 +1855,7 @@ const unsupportedCard = reviewHost.askedQuestions[8]?.questions?.[0]
 reviewAnswers[8].reject(new Error('ASK_CANCELLED'))
 await unsupportedFiled
 check('an unsupported declared language falls back to English',
-  unsupportedCard?.options?.map((option) => option.label).join(',') === 'Approve,Refuse',
+  unsupportedCard?.options?.map((option) => option.label).join(',') === 'Approve (Recommended),Refuse',
   { unsupported: unsupportedCard?.options?.map((option) => option.label) })
 
 // ------------------------------------------------------------- initiative, by level

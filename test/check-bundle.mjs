@@ -203,6 +203,17 @@ await ok('a filed plan is reviewed in the conversation', () => {
     throw new Error('the review question lost its id')
   }
   if (!relay.includes("decidedBy: 'review'")) throw new Error('a decision from the card is no longer recorded as one')
+  // The approve option carries the marker the platform reads as "preselect this", and the
+  // verdict is read through that marker so either label approves.
+  if (!relay.includes("const PRESELECTED_SUFFIX = ' (Recommended)'")) {
+    throw new Error('the approve option is no longer preselected')
+  }
+  if (!relay.includes('const approveLabel = `${strings.approve}${PRESELECTED_SUFFIX}`')) {
+    throw new Error('the approve option no longer carries the marker')
+  }
+  if (!relay.includes('const approved = bare(chosen) === strings.approve')) {
+    throw new Error('the verdict is read without stripping the marker')
+  }
   // The card is answered while the tool call waits — the platform's own shape for a
   // review — so filing a plan must await it, and the wait belongs to the call's signal.
   const at = relay.indexOf('name: TOOLS.plan')

@@ -175,10 +175,11 @@ in. The Host half gives every session of a workspace six tools:
   surface `ask_user_question` uses — with *Approve* and *Refuse* in the conversation, and
   the hub's turn waits on the answer: approving starts the work in that same turn, a reply
   in the person's own words reaches the hub as their answer, and a dismissed card leaves
-  the plan filed and nothing running. Where that plan is read is the person's choice, per
-  workspace: in the card itself, beside the two buttons — the default — or in the platform's
-  plan-review panel, which keeps the document beside the conversation. Until then every
-  relay the hub sends is refused, and
+  the plan filed and nothing running. The card opens with *Approve* already chosen, so
+  authorizing the work is one *Submit* and refusing it is a change of that choice. Where the
+  plan is read is the person's choice, per workspace: in the card itself, beside the two
+  buttons — the default — or in the platform's plan-review panel, which keeps the document
+  beside the conversation. Until then every relay the hub sends is refused, and
   the refusal says so instead of interrupting anyone. Once approved,
   each relay names the step it serves
   (`step: <n>`), **a step is worth two relays**, and the plan as many as its steps

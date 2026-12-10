@@ -1,6 +1,6 @@
 {
   "name": "dsh-maestro",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Per-session extra working directories and a relay between the sessions of one workspace: the person grants directories, approves the plan the work runs on, sees every decision the hub took alone, and sets how much initiative a sibling may take.",
   "license": "MIT",
   "author": "Samuele <cto@sensolabs.com>",

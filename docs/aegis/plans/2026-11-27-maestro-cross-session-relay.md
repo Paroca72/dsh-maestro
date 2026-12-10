@@ -1261,3 +1261,36 @@ describes.
 whether it can be dismissed are not this plugin's to decide, and a workspace that asks for it
 inherits the platform's own labels on that card. The plugin chooses which of the two
 presentations to request; it cannot draw either one itself.
+
+## Amendment 17 - the plan card arrives with Approve chosen (2026-12-10, version 0.14.1)
+
+**What the person asked for.** "Possiamo mettere la scelta 'Approva' selezionata di default?"
+
+**What the platform allows.** The question item has no `default` field. Its composer, though,
+preselects an option whose label ends with a recommended marker - `(Recommended)` or `（推荐）`,
+case-insensitive - strips that marker from what the person reads, badges the option, and starts
+the draft with it selected. In a single-select question only the **first** option is a
+candidate, which is where the approve option already sits.
+
+**What changed.** The approve option is sent as `Approve (Recommended)`, and the marker is
+removed from the verdict: `bare(chosen) === strings.approve`. That tolerance is not cosmetic -
+the platform returns the label it was handed, marker included, while the plan-review panel
+passes the same label through, and a client that strips it would break a strict comparison.
+Both surfaces, then, approve on either form.
+
+**The trade the marker makes.** The gate was a deliberate click; it is now a deliberate
+*Submit*, with yes as the preselected answer. That is the person's request, and it is the weaker
+of the two: a stray Enter authorizes work. It is written down here because it is the kind of
+change that reads as convenient now and as a hole later, and because the person asked for it
+once and may want it back as a switch. It is not one: there is no setting for it.
+
+**Verification.** Host 217/217, bundle 18/18, `npm test` green. The existing checks moved to the
+new label (`Approve (Recommended),Refuse`, `Approva (Recommended),Rifiuta`); the approval check
+now answers with the marker on it, and the Italian one answers with the bare label, so both
+paths are exercised. The bundle check asserts the marker, its use on the approve option, and
+the strip on the verdict.
+
+**Limit declared.** The badge beside the option is the platform's own word, drawn in the
+application's language, not in the card's: a card in Italian shows the platform's English
+"Recommended" next to *Approva*. That is the same boundary as every other piece of platform
+chrome, and it is the price of using its preselection at all.

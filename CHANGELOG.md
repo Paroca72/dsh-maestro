@@ -6,6 +6,18 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.14.1] - 2026-12-10
+
+### Changed
+
+- **The plan card arrives with *Approve* already chosen.** The platform preselects an option
+  whose label carries its own recommended marker, and the plan's approve option now carries
+  it: the card opens with *Approve* selected, so authorizing the work is one *Submit* instead
+  of a click and a submit, and refusing it is a deliberate change of that choice. The marker
+  is the platform's, so it never reaches the reader — the label reads *Approve* (*Approva* in
+  Italian) with the platform's own little badge beside it — and the verdict is read through
+  the marker either way, so an answer that carries it and one that does not both count.
+
 ## [0.14.0] - 2026-12-10
 
 ### Added
