@@ -6,6 +6,16 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.15.1] - 2026-12-15
+
+### Changed
+
+- **The hub is the row, not a line under it.** The *Sessions* tab lists each session on one
+  line: the radio comes first, then the title, and the row that is the hub says `(Hub)`
+  beside that title and carries a tint of its own. Before, every session repeated the word
+  under a radio of its own, so the choice read as a second paragraph instead of as the
+  property of a session.
+
 ## [0.15.0] - 2026-12-10
 
 ### Added

@@ -252,17 +252,26 @@ window.__ModuleLoader__.load({
 .maestro-section + .maestro-empty, .maestro-section + .maestro-peers, .maestro-section + .maestro-ledger { margin-top: 8px; }
 .maestro-peers, .maestro-ledger { margin: 0; padding: 0; list-style: none; }
 .maestro-peer {
-  padding: 10px 12px 12px;
+  padding: 10px 12px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1);
 }
+.maestro-peer.is-hub {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
+}
 .maestro-peer + .maestro-peer { margin-top: 8px; }
-.maestro-peer-head { display: flex; align-items: center; gap: 8px; }
+.maestro-peer-head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.maestro-peer-radio { flex: none; margin: 0; cursor: pointer; }
+.maestro-peer-name {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden;
+}
 .maestro-peer-title {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-weight: 600;
 }
+.maestro-peer-marker { flex: none; color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .maestro-peer-id {
   flex: none; color: var(--dsw-alias-label-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
@@ -1277,30 +1286,41 @@ window.__ModuleLoader__.load({
 
           if (open === null) return null
           const peers = view.peers ?? []
-          const rows = peers.map((peer) => h('li', { key: peer.sessionId, className: 'maestro-peer' }, [
-            h('div', { key: 'head', className: 'maestro-peer-head' }, [
-              h('span', {
-                key: 'title',
-                className: 'maestro-peer-title',
-                title: peer.title ?? peer.name,
-              }, peer.title ?? peer.name),
-              h('span', { key: 'id', className: 'maestro-peer-id' }, shortSessionId(peer.sessionId)),
-              h('span', {
-                key: 'state',
-                className: `maestro-chip${peer.live ? ' is-open' : ''}`,
-              }, peer.live ? translate('relay.open') : translate('relay.closed')),
-            ]),
-            h('label', { key: 'hub', className: 'maestro-peer-hub' }, [
-              h('input', {
-                key: 'radio',
-                type: 'radio',
-                name: 'maestro-relay-hub',
-                checked: view.hub === peer.sessionId,
-                onChange: () => setView((current) => ({ ...current, hub: peer.sessionId })),
-              }),
-              translate('relay.hub'),
-            ]),
-          ]))
+          // One line per session: the hub choice is the radio at the start of the row, so the
+          // title and the control that names it read as one item. The row that is the hub
+          // says so beside its title and carries a tint, which is what makes the choice
+          // visible without a second line repeating the same word under every session.
+          const rows = peers.map((peer) => {
+            const isHub = view.hub === peer.sessionId
+            const label = peer.title ?? peer.name
+            return h('li', {
+              key: peer.sessionId,
+              className: `maestro-peer${isHub ? ' is-hub' : ''}`,
+            }, [
+              h('label', { key: 'head', className: 'maestro-peer-head' }, [
+                h('input', {
+                  key: 'radio',
+                  type: 'radio',
+                  name: 'maestro-relay-hub',
+                  className: 'maestro-peer-radio',
+                  'aria-label': `${translate('relay.hub')}: ${label}`,
+                  checked: isHub,
+                  onChange: () => setView((current) => ({ ...current, hub: peer.sessionId })),
+                }),
+                h('span', { key: 'name', className: 'maestro-peer-name' }, [
+                  h('span', { key: 'title', className: 'maestro-peer-title', title: label }, label),
+                  isHub
+                    ? h('span', { key: 'marker', className: 'maestro-peer-marker' }, `(${translate('relay.hub')})`)
+                    : null,
+                ]),
+                h('span', { key: 'id', className: 'maestro-peer-id' }, shortSessionId(peer.sessionId)),
+                h('span', {
+                  key: 'state',
+                  className: `maestro-chip${peer.live ? ' is-open' : ''}`,
+                }, peer.live ? translate('relay.open') : translate('relay.closed')),
+              ]),
+            ])
+          })
 
           const ledger = (view.relays ?? []).slice().reverse().map((entry) => {            const state = entry.state === 'waiting'
               ? translate('relay.waiting')

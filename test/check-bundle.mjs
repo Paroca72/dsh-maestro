@@ -432,6 +432,33 @@ await ok('index.js loads and validates its Config', async () => {
   }
 })
 
+await ok('the hub choice is one line per session', () => {
+  // The panel listed every session with the radio on a line of its own, then repeated
+  // the word under it. The choice is a property of the session, so it belongs in the
+  // row: the radio at the start, the marker beside the title of the one that is the
+  // hub, and a tint so the chosen row reads as chosen at a glance.
+  const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+  const head = client.indexOf("className: 'maestro-peer-head'")
+  if (head < 0) throw new Error('the session row lost its one-line head')
+  const radio = client.indexOf("className: 'maestro-peer-radio'", head)
+  const title = client.indexOf("className: 'maestro-peer-title'", head)
+  if (radio < 0 || title < 0 || radio > title) {
+    throw new Error('the hub radio no longer comes before the session title')
+  }
+  if (!/: \x60maestro-peer\$\{isHub \? ' is-hub' : ''\}\x60/.test(client)) {
+    throw new Error('the row that is the hub is no longer marked as one')
+  }
+  if (!client.includes("className: 'maestro-peer-marker'")) {
+    throw new Error('the hub marker beside the title is gone')
+  }
+  if (!/maestro-peer\.is-hub \{[^}]*background: color-mix/.test(client)) {
+    throw new Error('the hub row no longer carries its own background')
+  }
+  if (/h\('label', \{ key: 'hub', className: 'maestro-peer-hub' \}/.test(client)) {
+    throw new Error('the second line under the session still repeats the hub choice')
+  }
+})
+
 await ok('release metadata', () => {
   // The version lives in exactly one place, and the changelog records it. A
   // release that forgets either half fails here instead of shipping.

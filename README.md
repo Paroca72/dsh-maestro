@@ -66,11 +66,11 @@ boundary is the host's decision, not a side effect of delegation.
 Open the workspace menu and choose **Maestro**. The window has four sections —
 *Sessions*, *Settings*, *Plan*, *Relays* — and opens on the first of them.
 
-![The Sessions section: the sessions of a workspace, with the hub pinned](docs/screenshots/sessions.png)
+![The Sessions section: the sessions of a workspace, with the hub marked beside its title](docs/screenshots/sessions.png)
 
-*Sessions* lists the workspace's sessions under the title the model addresses, and is where
-you pin the **hub**, the session the others coordinate through. With nothing pinned, the hub
-is the first session created in the workspace.
+*Sessions* lists the workspace's sessions, one line each: the radio, the title the model
+addresses, and the pin. The row that is the hub says `(Hub)` beside that title and carries a
+tint of its own. With nothing pinned, the hub is the first session created in the workspace.
 
 ![The Settings section: routing, the plan gate, and the level of initiative](docs/screenshots/settings.png)
 

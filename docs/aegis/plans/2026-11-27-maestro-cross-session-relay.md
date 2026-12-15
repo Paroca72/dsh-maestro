@@ -1326,3 +1326,38 @@ this suite may appear - which is the failure it was written to catch.
 **Limit declared.** The switch decides only whether the approve option is preselected. The
 badge beside it is the platform's, and the sidebar presentation has no selection at all: it is
 one button, and this setting does nothing there.
+
+## Amendment 19 - the hub is the row, not a line under it (2026-12-15, version 0.15.1)
+
+**What the person said.** Three notes on a screenshot of the real window: "Metti il radio
+button prima del titolo della sessione (sulla stessa riga)", "Se una sessione e' selezionata
+fai comparire la scritta \"(Hub)\" in parte al titolo", "Se una sessione e' selezionata deve
+avere un colore di sfondo diverso dalle altre".
+
+**What changed.** The *Sessions* tab listed a session on two lines: the title with its short id
+and its open/closed chip, then a radio and the word *Hub* beneath it. Every session repeated the
+word, so the choice read as a paragraph of its own rather than as a property of the session it
+belongs to. Now the row is one line - the radio, the title, the short id, the chip - and the
+session that is the hub says `(Hub)` beside its title and carries a brand-tinted background and
+border. The radio moves the hub the way the second line did; the label wraps both, so a click
+anywhere on the row chooses that session. The accessible name of the radio is still
+`<hub word>: <title>`, and no dictionary key was added: the marker reuses the existing
+`relay.hub` word, so the two locales stay at key parity.
+
+**Why the row and not an extra column.** The radio is the first thing read in the row and the
+marker sits next to the name it describes, which is the shape the person asked for; the tint is
+what makes the choice visible when the list is scanned rather than read. No behaviour moved:
+the hub is still stored in the same workspace record, and the default - nothing pinned means the
+first session created in the workspace - is unchanged.
+
+**Verification.** Bundle 19/19 (were 18), host 218/218 unchanged, `npm test` green. The new
+check reads `client.js` and asserts the one-line head, that the radio comes after it and before
+the title, that the row of the hub is the one marked `is-hub`, that the `(Hub)` marker exists,
+that the marked row carries its own `color-mix` background, and that the second line under the
+session is gone. `docs/screenshots/sessions.png` was rendered again from the real client styles
+with the new row.
+
+**Limit declared.** The tint is the theme's brand colour mixed into the row background, so it
+follows a theme change rather than fixing a colour; on a theme whose brand and surface colours
+are very close the mark becomes subtle, and the `(Hub)` word is what still states the choice.
+
