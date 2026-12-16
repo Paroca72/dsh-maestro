@@ -30,7 +30,7 @@ The package name is `dsh-maestro`: that is what a profile lists under
 catalog installs. After installing, reload the page; a bundle the profile has just
 added may need the app restarted once.
 
-The plugin declares `engines.dsh` (`>=0.2.2-rc.1 <0.3.0-0`), which the market reads
+The plugin declares `engines.dsh` (`>=0.2.2-rc.1 <0.4.0-0`), which the market reads
 to tell you whether it fits the host you are running.
 
 ## How to use it

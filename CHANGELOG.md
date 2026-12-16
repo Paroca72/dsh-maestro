@@ -6,6 +6,14 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.15.2] - 2026-12-16
+
+### Changed
+
+- **Support for DeepSeek Harness 0.3.x.** The `engines.dsh` manifest requirement is widened
+  to `>=0.2.2-rc.1 <0.4.0-0`, allowing the plugin to run on the DeepSeek Harness 0.3.x release
+  series without compatibility warnings.
+
 ## [0.15.1] - 2026-12-15
 
 ### Changed
