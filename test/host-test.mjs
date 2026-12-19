@@ -177,7 +177,12 @@ function makeHost(storePath, mode = 'workspace-write', options = {}) {
   const queued = new Map()
   /** Questions the plugin asked the person, and the answerer that settles them. */
   const askedQuestions = []
-  const answerQuestion = typeof options.userQuestions === 'function' ? options.userQuestions : null
+  // Hosts that do not script the person's answers still have the questions API: a
+  // relay that needs consent gets a click on its first option (Allow), as a person would.
+  // `userQuestions: null` removes the API to exercise the unavailable path.
+  const answerQuestion = options.userQuestions === undefined
+    ? (request) => Promise.resolve({ answers: [{ id: request.questions[0].id, selected: [request.questions[0].options[0].label] }] })
+    : typeof options.userQuestions === 'function' ? options.userQuestions : null
   const workspaces = options.workspaces ?? []
   const titles = options.titles ?? new Map()
   const changes = options.changes ?? new Map()

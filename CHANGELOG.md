@@ -6,6 +6,12 @@ Notable changes to `dsh-maestro`, following
 carries the current version and the newest section below must match it; `npm test`
 enforces that, and `AGENTS.md` states the policy.
 
+## [0.16.0] - 2026-12-19
+
+### Added
+
+- **Hub consent gate.** Relays to the hub now require person-consent before delivery, enforced via a consent card in the sender's conversation.
+
 ## [0.15.2] - 2026-12-16
 
 ### Changed
